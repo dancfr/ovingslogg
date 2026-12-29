@@ -549,7 +549,7 @@ const Tone={vol:ls.get('toneVol',.7),out:null,wave:null,ch:{note:null,chord:null
   stopAll(){this.stop('note');this.stop('chord')},
   setVol(v){this.vol=v;ls.set('toneVol',v);if(this.out)this.out.gain.setTargetAtTime(v,AC.currentTime,.03)}
 };
-const ts={noteOct:ls.get('noteOct',4),chordOct:ls.get('chordOct',3),qual:ls.get('qual','dur'),root:null};
+const ts={show:false,noteOct:ls.get('noteOct',4),chordOct:ls.get('chordOct',3),qual:ls.get('qual','dur'),root:null};
 const triad=(r,q)=>[r,r+(q==='moll'?3:4),r+7];
 const WHITE=new Set([0,2,4,5,7,9,11]);
 function kbd(kind,start,count,on,lab){
@@ -559,10 +559,13 @@ function kbd(kind,start,count,on,lab){
 }
 function renderTones(){
   const box=$('#tones');if(!box)return;
+  if(!ts.show){const on=!!(Tone.ch.note||Tone.ch.chord);
+    box.innerHTML=`<div class="row"><button type="button" class="btn" data-tg="1">Vis piano</button>${on?'<span class="mute small">Referansetonen spiller</span><button type="button" class="btn sm stopb" data-stopall="1">■ Stopp</button>':''}</div>`;
+    box.onclick=ev=>{if(ev.target.closest('[data-tg]')){ts.show=true;renderTones()}else if(ev.target.closest('[data-stopall]')){Tone.stopAll();renderTones()}};return}
   const n=Tone.ch.note,c=Tone.ch.chord,nm=n?n.notes[0]:null;
   const ns=12*(ts.noteOct+1),cs=12*(ts.chordOct+1);
   const cName=c?NN[c.notes[0]%12]+'-'+(c.q==='moll'?'moll':'dur'):'';
-  box.innerHTML=`<div class="tonegrid">
+  box.innerHTML=`<div class="row" style="margin-bottom:10px"><button type="button" class="btn" data-tg="0">Skjul piano</button></div><div class="tonegrid">
     <section class="panel tones">
       <div class="row"><h2 class="grow">Referansetone</h2><button type="button" class="btn stopb" data-stop="note" ${n?'':'disabled'}>■ Stopp</button></div>
       <div class="row tctl"><span class="lbl" style="margin:0">Oktav</span><div class="oct"><button type="button" class="btn sm" data-oct="note" data-d="-1" aria-label="Oktav ned" ${ts.noteOct<=1?'disabled':''}>−</button><b>${noteName(ns)}–${noteName(ns+12)}</b><button type="button" class="btn sm" data-oct="note" data-d="1" aria-label="Oktav opp" ${ts.noteOct>=6?'disabled':''}>+</button></div></div>
@@ -579,6 +582,7 @@ function renderTones(){
   </div>
   <label class="clkrow tvol"><span>Volum</span><input type="range" id="toneVol" min="0" max="100" step="5" value="${Math.round(Tone.vol*100)}" aria-label="Volum på referansetoner"><output>${Math.round(Tone.vol*100)} %</output></label>`;
   box.onclick=ev=>{
+    if(ev.target.closest('[data-tg]')){ts.show=false;renderTones();return}
     const k=ev.target.closest('[data-k]'),s=ev.target.closest('[data-stop]'),o=ev.target.closest('[data-oct]'),q=ev.target.closest('[data-q]');
     if(k){const m=+k.dataset.m;
       if(k.dataset.k==='note'){if(Tone.ch.note&&Tone.ch.note.notes[0]===m)Tone.stop('note');else Tone.play('note',[m])}
@@ -847,7 +851,7 @@ $('#impFile').onchange=async ev=>{
 };
 
 /* ---------- oppstart ---------- */
-$('#tabs').onclick=ev=>{const b=ev.target.closest('button[data-tab]');if(!b)return;if(rec.listening)stopListen(null);if(busy())return toast('Stopp opptaket først');metro.stop();if(b.dataset.tab!=='sang')Tone.stopAll();state.tab=b.dataset.tab;state.ex=null;ls.set('tab',state.tab);render()};
+$('#tabs').onclick=ev=>{const b=ev.target.closest('button[data-tab]');if(!b)return;if(rec.listening)stopListen(null);if(busy())return toast('Stopp opptaket først');metro.stop();if(b.dataset.tab!=='sang')Tone.stopAll();else if(state.tab!=='sang')ts.show=false;state.tab=b.dataset.tab;state.ex=null;ls.set('tab',state.tab);render()};
 document.addEventListener('keydown',ev=>{if(ev.code==='Space'&&state.ex&&!/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)&&!document.querySelector('dialog[open]')){ev.preventDefault();$('#recBtn')?.click()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(rec.listening)stopListen('');if(rec.active){stopRec();toast('Opptaket ble stoppet fordi appen gikk i bakgrunnen')}else if(rec.counting)stopRec();releaseMic()}});
 window.addEventListener('pagehide',()=>{rec.stream=null;releaseMic()});
