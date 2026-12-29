@@ -316,6 +316,13 @@ const CONF={'høy':'sikker','middels':'ganske sikker','lav':'usikker'};
 /* ---------- demping av metronom i opptak ----------
    Klikket er likt hver gang og kommer jevnt. Appen finner hvert klikk, lager en gjennomsnittsmodell
    av hvordan det låter i rommet (instrumentet jevner seg ut), og trekker modellen fra. */
+// Lager mono av et lydopptak. Er den ene kanalen (nesten) stille, brukes bare den andre, så ikke lyden halveres.
+function toMono(buf){const n=buf.length,nc=buf.numberOfChannels;if(nc===1)return Float32Array.from(buf.getChannelData(0));
+  const ch=[...Array(nc).keys()].map(i=>buf.getChannelData(i)),en=ch.map(d=>{let e=0;for(let i=0;i<d.length;i+=7)e+=d[i]*d[i];return e}),mx=Math.max(...en);
+  const use=ch.filter((d,i)=>en[i]>mx*.01),x=new Float32Array(n);for(const d of use)for(let i=0;i<n;i++)x[i]+=d[i]/use.length;return x}
+const oneSided=buf=>{if(buf.numberOfChannels<2)return false;const e=[0,1].map(c=>{const d=buf.getChannelData(c);let s=0;for(let i=0;i<d.length;i+=7)s+=d[i]*d[i];return s});return Math.min(...e)<Math.max(...e)*.01};
+// Spill av i begge ører selv om opptaket bare har lyd i én kanal.
+function monoize(el){if(el._mono)return;try{const ac=getAC(),src=ac.createMediaElementSource(el),g=ac.createGain();g.channelCount=1;g.channelCountMode='explicit';g.channelInterpretation='discrete';src.connect(g);g.connect(ac.destination);el._mono=true}catch(e){}}
 const Click={
   cache:new Map(),Q:1.5,FIX:true,
   biquad(x,sr,type,f0,Q){const w=2*Math.PI*f0/sr,cw=Math.cos(w),al=Math.sin(w)/(2*Q);let b0,b1,b2;
@@ -327,8 +334,7 @@ const Click={
   async load(key,blob,bpm,narrow){
     let c=Click.cache.get(key);if(c)return c;
     const ab=await blob.arrayBuffer();const buf=await new Promise((res,rej)=>getAC().decodeAudioData(ab,res,rej));
-    const n=buf.length,nc=buf.numberOfChannels,x=new Float32Array(n);
-    for(let ch=0;ch<nc;ch++){const d=buf.getChannelData(ch);for(let i=0;i<n;i++)x[i]+=d[i]/nc}
+    const x=toMono(buf);
     c={x,sr:buf.sampleRate,an:Click.analyze(x,buf.sampleRate,bpm,narrow)};
     Click.cache.set(key,c);if(Click.cache.size>3)Click.cache.delete(Click.cache.keys().next().value);
     return c;
@@ -425,7 +431,7 @@ function makeRing(sr,sec){const n=Math.round(sr*sec),buf=new Float32Array(n);let
     last(){const m=Math.min(total,n),out=new Float32Array(m),st=(w-m+n)%n;const a=Math.min(m,n-st);out.set(buf.subarray(st,st+a),0);if(a<m)out.set(buf.subarray(0,m-a),a);return out}}}
 
 /* ---------- avspiller som spiller av opptaket automatisk etter Stopp (Sang) ---------- */
-const player=document.createElement('audio');player.controls=true;player.preload='auto';player.setAttribute('playsinline','');player.style.width='100%';
+const player=document.createElement('audio');player.controls=true;player.addEventListener('play',()=>monoize(player),{once:true});player.preload='auto';player.setAttribute('playsinline','');player.style.width='100%';
 let silentUrl=null;
 function unlockPlayer(){if(player.dataset.ok)return;try{silentUrl=silentUrl||URL.createObjectURL(Click.wav(new Float32Array(2205),44100));player.src=silentUrl;const pr=player.play();if(pr)pr.then(()=>{player.pause();player.dataset.ok=1}).catch(()=>{})}catch(e){}}
 
@@ -484,7 +490,7 @@ async function warmMic(){
   warming=getMicStream().then(s=>{if(micLive())s.getTracks().forEach(t=>t.stop());else rec.mic=s}).catch(()=>{}).finally(()=>{warming=null});
 }
 function releaseMic(){clearTimeout(rec.releaseT);if(rec.stream)return;if(Tone.ch.note||Tone.ch.chord){rec.releaseT=setTimeout(releaseMic,MIC_HOLD);return}rec.mic?.getTracks().forEach(t=>t.stop());rec.mic=null;if(!Tone.ch.note&&!Tone.ch.chord)setSession('playback')}
-function cleanupStream(){clearInterval(rec.live);keepAwake(false);clearTimeout(rec.releaseT);rec.releaseT=setTimeout(releaseMic,MIC_HOLD);if(rec.sp)rec.sp.onaudioprocess=null;try{rec.sp?.disconnect();rec.mute?.disconnect()}catch(e){}rec.sp=rec.mute=rec.tr=null;const lb=$('#liveBpm');if(lb)lb.textContent='';cancelAnimationFrame(rec.raf);try{rec.src?.disconnect()}catch(e){}rec.stream=rec.src=rec.an=null;const l=$('#lvl');if(l)l.style.width='0'}
+function cleanupStream(){clearInterval(rec.live);try{(rec.recNodes||[]).forEach(n=>n.disconnect())}catch(e){}rec.recNodes=null;keepAwake(false);clearTimeout(rec.releaseT);rec.releaseT=setTimeout(releaseMic,MIC_HOLD);if(rec.sp)rec.sp.onaudioprocess=null;try{rec.sp?.disconnect();rec.mute?.disconnect()}catch(e){}rec.sp=rec.mute=rec.tr=null;const lb=$('#liveBpm');if(lb)lb.textContent='';cancelAnimationFrame(rec.raf);try{rec.src?.disconnect()}catch(e){}rec.stream=rec.src=rec.an=null;const l=$('#lvl');if(l)l.style.width='0'}
 
 async function startRec(){
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){recMsg('Denne nettleseren gir ikke mikrofontilgang her. Åpne fila i Chrome, Edge eller Safari.');return}
@@ -501,7 +507,8 @@ async function startRec(){
     if(rec.cancel){metro.stop();cleanupStream();setRecBtn('idle');recMsg('Avbrutt.');return}
     if(!mOn)metro.stop();
   }else if(mOn)metro.start(bpm,beats);else metro.stop();
-  const mime=pickMime();const mr=new MediaRecorder(rec.stream,mime?{mimeType:mime}:undefined);const chunks=[];
+  const mime=pickMime();let recStream=rec.stream;
+  const mr=new MediaRecorder(recStream,mime?{mimeType:mime}:undefined);const chunks=[];
   mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   mr.onstop=()=>{let dur=(Date.now()-rec.t0)/1000;let blob=new Blob(chunks,{type:mr.mimeType||mime||'audio/webm'});
     const L=rec.lastEnv,cut=rec.cut;rec.cut=null;
@@ -537,6 +544,7 @@ function showPending(){
   box.querySelector('#pStars').onclick=e=>{const b=e.target.closest('button');if(!b)return;rec.rating=+b.dataset.n===rec.rating?0:+b.dataset.n;box.querySelectorAll('#pStars button').forEach(x=>x.classList.toggle('on',+x.dataset.n<=rec.rating))};
   box.querySelector('#pDiscard').onclick=e=>confirmBtn(e.currentTarget,()=>{player.pause();rec.pending=null;box.innerHTML=''},p.blob?'Sikker? Klikk igjen':'Forkast');
   box.querySelector('#pSave').onclick=savePending;
+  box.querySelectorAll('.pend audio').forEach(a=>{if(a!==player)monoize(a)});
   const pp=box.querySelector('.pplay');if(pp){const was=!player.paused&&player.src===url;if(player.src!==url){player.pause();player.src=url}pp.appendChild(player);
     if(p.autoplay||was){if(p.autoplay)player.currentTime=0;p.autoplay=false;const pr=player.play();if(pr)pr.catch(()=>{})}}
   box.querySelectorAll('.det [data-m]').forEach(b=>b.onclick=()=>{p.det.bpm*=+b.dataset.m;box.querySelector('#detV').textContent=Math.round(p.det.bpm);box.querySelector('#pBpm').value=Math.round(p.det.bpm)});
@@ -799,7 +807,7 @@ function bindDetail(e){
   view.querySelector('.takes')?.addEventListener('click',async ev=>{
     const b=ev.target.closest('button[data-a]');if(!b)return;const li=b.closest('.take');const x=takes.find(t=>t.id===li.dataset.id);if(!x)return;
     if(b.dataset.a==='play'){const p=li.querySelector('.tplayer');if(p.firstChild){p.innerHTML='';b.textContent='▶ Spill';return}
-      const blob=await getAudio(x.id);if(!blob)return toast('Fant ikke lydfila');const a=document.createElement('audio');a.controls=true;a.src=URL.createObjectURL(blob);p.appendChild(a);b.textContent='Skjul';
+      const blob=await getAudio(x.id);if(!blob)return toast('Fant ikke lydfila');const a=document.createElement('audio');a.controls=true;a.src=URL.createObjectURL(blob);monoize(a);p.appendChild(a);b.textContent='Skjul';
       const ct=takeClick(x);if(ct){const lv=x.clickLevel??1;const pr=clickCtl(p,{key:x.id,blob,bpm:ct.bpm,narrow:ct.narrow,level:lv,audio:a,onLevel:l=>{x.clickLevel=l;put('takes',x)}});if(lv<1)await pr}
       a.play().catch(()=>{})}
     if(b.dataset.a==='detect'){const box=li.querySelector('.tdet');b.disabled=true;b.textContent='Analyserer …';
@@ -810,7 +818,7 @@ function bindDetail(e){
           box.querySelectorAll('[data-v]').forEach(bb=>bb.onclick=async()=>{x.bpm=+bb.dataset.v;x.bpmDetected=Math.round(r.bpm*10)/10;x.bpmConf=r.conf;x.bpmSource='auto';await put('takes',x);render();toast('BPM oppdatert')})}
       }catch(err){box.innerHTML='<div class="det"><span>Kunne ikke analysere lydfila.</span></div>'}
       b.disabled=false;b.textContent='Finn BPM'}
-    if(b.dataset.a==='dl'){let blob=await getAudio(x.id);if(!blob)return toast('Fant ikke lydfila');const ct=takeClick(x);if(ct&&(x.clickLevel??1)<1){const w=await clickBlob(x.id,blob,ct.bpm,ct.narrow,x.clickLevel);if(w)blob=w}const d=new Date(x.date);saveFile(blob,`${safeName(e.name)}_${x.bpm?x.bpm+'bpm_':''}${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.${extOf(blob.type)}`)}
+    if(b.dataset.a==='dl'){let blob=await getAudio(x.id);if(!blob)return toast('Fant ikke lydfila');const ct=takeClick(x);if(ct&&(x.clickLevel??1)<1){const w=await clickBlob(x.id,blob,ct.bpm,ct.narrow,x.clickLevel);if(w)blob=w}else{try{const buf=await new Promise(async(res,rej)=>getAC().decodeAudioData(await blob.arrayBuffer(),res,rej));if(oneSided(buf))blob=Click.wav(toMono(buf),buf.sampleRate)}catch(e){}}const d=new Date(x.date);saveFile(blob,`${safeName(e.name)}_${x.bpm?x.bpm+'bpm_':''}${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.${extOf(blob.type)}`)}
     if(b.dataset.a==='del')confirmBtn(b,async()=>{await del('takes',x.id);if(x.hasAudio)await del('audio',x.id);takes=takes.filter(t=>t.id!==x.id);render();toast('Slettet')},'Slett?');
   });
 }
