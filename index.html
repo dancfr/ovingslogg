@@ -253,10 +253,13 @@ const busy=()=>rec.active||rec.counting;
 /* ---------- metronom ---------- */
 let AC;
 function getAC(){if(!AC){setSession('playback');AC=new (window.AudioContext||window.webkitAudioContext)()}if(AC.state!=='running')AC.resume();return AC}
-const metro={on:false,bpm:80,beats:4,next:0,beat:0,timer:0,
-  start(bpm,beats){const ac=getAC();this.stop();this.on=true;this.accent=ls.get('metro',{}).accent!==false;this.bpm=bpm;this.beats=beats;this.beat=0;this.next=ac.currentTime+.12;const first=this.next;this.timer=setInterval(()=>this.sched(),25);this.sched();updMetroBtn();return first},
+function limiter(ac){const c=ac.createDynamicsCompressor();c.threshold.value=-3;c.knee.value=0;c.ratio.value=20;c.attack.value=.001;c.release.value=.08;c.connect(ac.destination);return c}
+const metro={on:false,vol:ls.get('metroVol',1),out:null,
+  dest(){if(!this.out){this.out=AC.createGain();this.out.gain.value=this.vol;this.out.connect(limiter(AC))}return this.out},
+  setVol(v){this.vol=v;ls.set('metroVol',v);if(this.out)this.out.gain.setTargetAtTime(v,AC.currentTime,.02)},bpm:80,beats:4,next:0,beat:0,timer:0,
+  start(bpm,beats){const ac=getAC();warmMic();this.stop();this.on=true;this.accent=ls.get('metro',{}).accent!==false;this.bpm=bpm;this.beats=beats;this.beat=0;this.next=ac.currentTime+.12;const first=this.next;this.timer=setInterval(()=>this.sched(),25);this.sched();updMetroBtn();return first},
   sched(){while(this.next<AC.currentTime+.12){const a=this.accent&&this.beat%this.beats===0;this.click(this.next,a);this.next+=60/this.bpm;this.beat++}},
-  click(t,a){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=a?1600:1000;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(a?.6:.35,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+.05);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.07);
+  click(t,a){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=a?1600:1000;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(a?.6:.35,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+.05);o.connect(g).connect(this.dest());o.start(t);o.stop(t+.07);
     setTimeout(()=>{const d=$('#beatDot');if(!d)return;d.classList.add('flash');d.classList.toggle('a',a);setTimeout(()=>d.classList.remove('flash'),90)},Math.max(0,(t-AC.currentTime)*1000))},
   stop(){clearInterval(this.timer);this.on=false;updMetroBtn()}};
 function updMetroBtn(){const b=$('#mPlay');if(b)b.textContent=metro.on&&!busy()?'■ Stopp metronom':'▶ Metronom'}
@@ -559,7 +562,7 @@ const NN=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const noteName=m=>NN[m%12]+(Math.floor(m/12)-1);
 const Tone={vol:ls.get('toneVol',.7),out:null,wave:null,ch:{note:null,chord:null},
   freq:m=>440*2**((m-69)/12),
-  master(){const ac=getAC();if(!this.out){this.out=ac.createGain();this.out.gain.value=this.vol;const c=ac.createDynamicsCompressor();c.threshold.value=-14;c.ratio.value=3;this.out.connect(c);c.connect(ac.destination)}return this.out},
+  master(){const ac=getAC();if(!this.out){this.out=ac.createGain();this.out.gain.value=this.vol;const c=ac.createDynamicsCompressor();c.threshold.value=-14;c.ratio.value=3;this.out.connect(c);c.connect(limiter(ac))}return this.out},
   voice(m,t){const ac=AC,f=this.freq(m);
     if(!this.wave){const A=[0,1,.62,.4,.26,.18,.12,.08,.055,.04,.028,.02,.014,.01,.007,.005],re=new Float32Array(A.length),im=Float32Array.from(A);this.wave=ac.createPeriodicWave(re,im)}
     const o=ac.createOscillator();o.setPeriodicWave(this.wave);o.frequency.value=f;
@@ -622,7 +625,7 @@ function renderTones(){
       <p class="live tnow">${c?`Spiller <b>${c.rom?c.rom+' · ':''}${c.name}</b> · ${c.notes.map(m=>noteName(m)).join(' · ')}`:idle}</p>
     </section>
   </div>
-  <label class="clkrow tvol"><span>Volum</span><input type="range" id="toneVol" min="0" max="150" step="5" value="${Math.round(Tone.vol*100)}" aria-label="Volum på referansetoner"><output>${Math.round(Tone.vol*100)} %</output></label>`;
+  <label class="clkrow tvol"><span>Volum</span><input type="range" id="toneVol" min="0" max="300" step="5" value="${Math.round(Tone.vol*100)}" aria-label="Volum på referansetoner"><output>${Math.round(Tone.vol*100)} %</output></label>`;
   const reChord=()=>{const cur=Tone.ch.chord;if(cur)playChord(cur.notes[0])};
   // hold inne en tangent i akkordpianoet (diatonisk) = ny grunntone
   box.onpointerdown=ev=>{const k=ev.target.closest('[data-k="chord"]');lpFired=false;clearTimeout(lpT);if(!k||!ts.diat)return;
@@ -726,6 +729,7 @@ function renderDetail(){
           <label class="chk"><input type="checkbox" id="mCount" ${st.count?'checked':''}> Inntelling (1 takt)</label>
           <label class="chk"><input type="checkbox" id="mAcc" ${st.accent!==false?'checked':''}> Aksent på 1-slaget</label>
           <div class="row"><select id="mBeats" aria-label="Slag per takt">${[2,3,4,5,6,7].map(n=>`<option value="${n}" ${n===st.beats?'selected':''}>${n}/4</option>`).join('')}</select><button class="btn sm" id="mPlay">▶ Metronom</button></div>
+          <label class="clkrow" style="margin-top:6px"><span>Volum</span><input type="range" id="mVol" min="0" max="300" step="10" value="${Math.round(metro.vol*100)}" aria-label="Metronomvolum"><output>${Math.round(metro.vol*100)} %</output></label>
         </div>
         <div id="extMetro" ${ext?'':'hidden'}>
           <p class="small mute" style="margin:0 0 8px">Start metronomen på telefonen med høyttaleren på. Appen hører klikket og fyller inn BPM selv når du stopper opptaket.</p>
@@ -782,6 +786,7 @@ function bindDetail(e){
   $('#useBest')?.addEventListener('click',()=>setB(+$('#useBest').textContent.match(/\d+/)[0]));
   let taps=[];$('#tap').onclick=()=>{const n=performance.now();if(taps.length&&n-taps.at(-1)>2000)taps=[];taps.push(n);taps=taps.slice(-6);if(taps.length>1){const iv=(taps.at(-1)-taps[0])/(taps.length-1);setB(60000/iv)}};
   const saveM=()=>ls.set('metro',{...ls.get('metro',{}),on:$('#mOn').checked,count:$('#mCount').checked,accent:$('#mAcc').checked,beats:+$('#mBeats').value});
+  {const mv=$('#mVol');mv.oninput=()=>{mv.nextElementSibling.textContent=mv.value+' %';metro.setVol(+mv.value/100)}}
   $('#mAcc').onchange=()=>{saveM();metro.accent=$('#mAcc').checked};
   $('#srcSeg').onclick=ev=>{const b=ev.target.closest('button[data-src]');if(!b||busy())return;if(rec.listening)stopListen(null);const x=b.dataset.src==='ext';ls.set('metro',{...ls.get('metro',{}),src:b.dataset.src});metro.stop();$('#appMetro').hidden=x;$('#extMetro').hidden=!x;view.querySelectorAll('#srcSeg button').forEach(y=>y.setAttribute('aria-pressed',y===b));recMsg(x?MSG_EXT:MSG_APP)};
   $('#listen').onclick=()=>rec.listening?stopListen(''):startListen();
