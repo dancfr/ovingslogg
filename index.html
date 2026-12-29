@@ -415,6 +415,11 @@ function makeRing(sr,sec){const n=Math.round(sr*sec),buf=new Float32Array(n);let
   return{sr,push(d){for(let i=0;i<d.length;i++){buf[w]=d[i];w=w+1===n?0:w+1}total+=d.length},
     last(){const m=Math.min(total,n),out=new Float32Array(m),st=(w-m+n)%n;const a=Math.min(m,n-st);out.set(buf.subarray(st,st+a),0);if(a<m)out.set(buf.subarray(0,m-a),a);return out}}}
 
+/* ---------- avspiller som spiller av opptaket automatisk etter Stopp (Sang) ---------- */
+const player=document.createElement('audio');player.controls=true;player.preload='auto';player.setAttribute('playsinline','');player.style.width='100%';
+let silentUrl=null;
+function unlockPlayer(){if(player.dataset.ok)return;try{silentUrl=silentUrl||URL.createObjectURL(Click.wav(new Float32Array(2205),44100));player.src=silentUrl;const pr=player.play();if(pr)pr.then(()=>{player.pause();player.dataset.ok=1}).catch(()=>{})}catch(e){}}
+
 /* ---------- opptak ---------- */
 const rec={active:false,counting:false,cancel:false,stream:null,mr:null,t0:0,timer:0,raf:0,an:null,src:null,pending:null,bpm:0,rating:0};
 function pickMime(){if(!window.MediaRecorder)return'';for(const m of['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg;codecs=opus'])if(MediaRecorder.isTypeSupported?.(m))return m;return''}
@@ -454,7 +459,7 @@ function listenStep(r){
 function updListenBtn(){const b=$('#listen');if(b)b.textContent=rec.listening?'Stopp lytting':'Finn tempo nå'}
 // Mikrofonen holdes åpen en stund etter bruk, så nettleseren ikke spør om tillatelse for hvert opptak.
 const MIC_HOLD=10*60*1000;
-function releaseMic(){clearTimeout(rec.releaseT);if(rec.stream)return;rec.mic?.getTracks().forEach(t=>t.stop());rec.mic=null;setSession('playback')}
+function releaseMic(){clearTimeout(rec.releaseT);if(rec.stream)return;rec.mic?.getTracks().forEach(t=>t.stop());rec.mic=null;if(!Tone.ch.note&&!Tone.ch.chord)setSession('playback')}
 function cleanupStream(){clearInterval(rec.live);keepAwake(false);clearTimeout(rec.releaseT);rec.releaseT=setTimeout(releaseMic,MIC_HOLD);if(rec.sp)rec.sp.onaudioprocess=null;try{rec.sp?.disconnect();rec.mute?.disconnect()}catch(e){}rec.sp=rec.mute=rec.tr=null;const lb=$('#liveBpm');if(lb)lb.textContent='';cancelAnimationFrame(rec.raf);try{rec.src?.disconnect()}catch(e){}rec.stream=rec.src=rec.an=null;const l=$('#lvl');if(l)l.style.width='0'}
 
 async function startRec(){
@@ -477,7 +482,7 @@ async function startRec(){
   mr.onstop=()=>{let dur=(Date.now()-rec.t0)/1000;let blob=new Blob(chunks,{type:mr.mimeType||mime||'audio/webm'});
     const L=rec.lastEnv,cut=rec.cut;rec.cut=null;
     if(cut){blob=Click.wav(cut.data,cut.sr);dur=cut.data.length/cut.sr;if(L)L.start=Math.max(L.start,L.env.length-Math.round(dur/L.hop))}let det=null;try{det=L&&!vox?Tempo.detect(L.env,L.hop,L.start,rec.bpm):null}catch(e){}
-    rec.pending={exId,blob,dur,vox,bpm:vox?null:ext&&det&&det.conf!=='lav'?Math.round(det.bpm):rec.bpm,metro:rec.metroUsed,det,ext,key:'p'+uid(),clickBpm:vox?null:ext?(det&&det.conf!=='lav'?det.bpm:null):rec.bpm};rec.rating=0;showPending()};
+    rec.pending={exId,blob,dur,vox,autoplay:vox,bpm:vox?null:ext&&det&&det.conf!=='lav'?Math.round(det.bpm):rec.bpm,metro:rec.metroUsed,det,ext,key:'p'+uid(),clickBpm:vox?null:ext?(det&&det.conf!=='lav'?det.bpm:null):rec.bpm};rec.rating=0;showPending()};
   keepAwake(true);rec.envStart=rec.tr?rec.tr.env.length:0;rec.limit=!ls.get('infinite',false);rec.ring=rec.limit?makeRing(AC.sampleRate,KEEP_SEC):null;rec.cut=null;rec.mr=mr;mr.start(1000);rec.t0=Date.now();rec.active=true;setRecBtn('on');recMsg(vox?'Tar opp':ext?'Tar opp – lytter etter metronomen':'Tar opp på '+bpm+' BPM');updMetroBtn();
   let over=false;rec.timer=setInterval(()=>{const el=(Date.now()-rec.t0)/1000,t=$('#recTime');if(t)t.textContent=fmtDur(el);if(rec.limit&&el>KEEP_SEC&&!over){over=true;recMsg('Tar opp – beholder de siste 60 sekundene')}},250);
 }
@@ -492,10 +497,10 @@ function stopRec(){
 
 function showPending(){
   const box=$('#pending');const p=rec.pending;if(!box||!p||p.exId!==state.ex)return;
-  const url=p.blob?URL.createObjectURL(p.blob):'';
+  const url=p.blob?(p.url=p.url||URL.createObjectURL(p.blob)):'';
   box.innerHTML=`<div class="pend">
     <h3>${p.blob?'Nytt opptak · '+fmtDur(p.dur):'Logg økt uten lydopptak'}</h3>
-    ${p.blob?`<audio controls src="${url}"></audio>`:''}
+    ${p.blob?(p.vox?'<div class="pplay"></div>':`<audio controls src="${url}"></audio>`):''}
     ${p.vox?'':p.det?`<div class="det"><span>Tempo i opptaket: <b id="detV">${Math.round(p.det.bpm)}</b> BPM</span><span class="conf ${p.det.conf==='lav'?'lav':''}">${CONF[p.det.conf]}</span><span class="grow"></span><button type="button" class="btn sm" data-m=".5" aria-label="Halver">÷2</button><button type="button" class="btn sm" data-m="2" aria-label="Doble">×2</button><button type="button" class="btn sm" id="detUse">Bruk</button></div>`:p.blob?`<div class="det"><span>Fant ikke et jevnt tempo i opptaket${p.ext?' – sett BPM selv':''}.</span></div>`:''}
     <div class="row" style="align-items:flex-end;gap:14px">
       ${p.vox?'':`<label><span class="lbl">BPM</span><input type="number" id="pBpm" min="20" max="400" value="${p.bpm}" style="width:110px"></label>`}
@@ -506,8 +511,10 @@ function showPending(){
     <div class="row"><button class="btn primary" id="pSave">Lagre</button><button class="btn" id="pDiscard">Forkast</button></div>
   </div>`;
   box.querySelector('#pStars').onclick=e=>{const b=e.target.closest('button');if(!b)return;rec.rating=+b.dataset.n===rec.rating?0:+b.dataset.n;box.querySelectorAll('#pStars button').forEach(x=>x.classList.toggle('on',+x.dataset.n<=rec.rating))};
-  box.querySelector('#pDiscard').onclick=e=>confirmBtn(e.currentTarget,()=>{rec.pending=null;box.innerHTML=''},p.blob?'Sikker? Klikk igjen':'Forkast');
+  box.querySelector('#pDiscard').onclick=e=>confirmBtn(e.currentTarget,()=>{player.pause();rec.pending=null;box.innerHTML=''},p.blob?'Sikker? Klikk igjen':'Forkast');
   box.querySelector('#pSave').onclick=savePending;
+  const pp=box.querySelector('.pplay');if(pp){const was=!player.paused&&player.src===url;if(player.src!==url){player.pause();player.src=url}pp.appendChild(player);
+    if(p.autoplay||was){if(p.autoplay)player.currentTime=0;p.autoplay=false;const pr=player.play();if(pr)pr.catch(()=>{})}}
   box.querySelectorAll('.det [data-m]').forEach(b=>b.onclick=()=>{p.det.bpm*=+b.dataset.m;box.querySelector('#detV').textContent=Math.round(p.det.bpm);box.querySelector('#pBpm').value=Math.round(p.det.bpm)});
   const du=box.querySelector('#detUse');if(du)du.onclick=()=>{box.querySelector('#pBpm').value=Math.round(p.det.bpm)};
   const hasClick=p.blob&&p.clickBpm&&(p.metro||p.ext);
@@ -521,7 +528,7 @@ async function savePending(){
   const take={id,exerciseId:p.exId,date:Date.now(),bpm,duration:p.blob?p.dur:Math.round((+$('#pMin')?.value||0)*60),rating:rec.rating||null,note:$('#pNote').value.trim(),hasAudio:!!p.blob,mime:p.blob?.type||'',metronome:!!p.metro,bpmDetected:p.det?Math.round(p.det.bpm*10)/10:null,bpmConf:p.det?.conf||null,bpmSource:p.ext&&p.det&&bpm===Math.round(p.det.bpm)?'auto':'manuell'};
   if(p.blob&&p.clickBpm&&(p.metro||p.ext)){take.clickTrack=true;take.clickBpm=p.clickBpm;take.clickNarrow=!!p.metro;take.clickLevel=p.clickLevel??1}
   try{if(p.blob)await putAudio(id,p.blob);await put('takes',take)}catch(e){toast('Kunne ikke lagre: '+e.message);return}
-  takes.push(take);rec.pending=null;rec.rating=0;render();toast(p.blob?'Opptak lagret':'Økt logget');
+  player.pause();takes.push(take);rec.pending=null;rec.rating=0;render();toast(p.blob?'Opptak lagret':'Økt logget');
 }
 
 /* ---------- referansetoner (Sang): piano med enkeltnoter og akkorder som holder til du stopper ---------- */
@@ -542,10 +549,10 @@ const Tone={vol:ls.get('toneVol',.7),out:null,wave:null,ch:{note:null,chord:null
     const out=ac.createGain();o.connect(lp);lp.connect(g);g.connect(out);ns.connect(nf);nf.connect(ng);ng.connect(out);o.start(t);ns.start(t);
     return{out,stop(t2){try{if(g.gain.cancelAndHoldAtTime)g.gain.cancelAndHoldAtTime(t2);else{g.gain.cancelScheduledValues(t2);g.gain.setValueAtTime(.4,t2)}g.gain.setTargetAtTime(.0001,t2,.1);o.stop(t2+1.2)}catch(e){}}};
   },
-  play(ch,notes){const ac=getAC(),t=ac.currentTime+.01,old=this.ch[ch];if(old)old.voices.forEach(v=>v.stop(t));
+  play(ch,notes){if(IOS)setSession('play-and-record');const ac=getAC(),t=ac.currentTime+.01,old=this.ch[ch];if(old)old.voices.forEach(v=>v.stop(t));
     const sc=notes.length>1?.24:.4,dest=this.master();
     this.ch[ch]={notes,voices:notes.map(m=>{const v=this.voice(m,t);v.out.gain.value=sc;v.out.connect(dest);return v})}},
-  stop(ch){const c=this.ch[ch];if(!c)return;const t=AC.currentTime;c.voices.forEach(v=>v.stop(t));this.ch[ch]=null},
+  stop(ch){const c=this.ch[ch];if(!c)return;const t=AC.currentTime;c.voices.forEach(v=>v.stop(t));this.ch[ch]=null;if(!this.ch.note&&!this.ch.chord&&!rec.mic)setSession('playback')},
   stopAll(){this.stop('note');this.stop('chord')},
   setVol(v){this.vol=v;ls.set('toneVol',v);if(this.out)this.out.gain.setTargetAtTime(v,AC.currentTime,.03)}
 };
@@ -580,7 +587,7 @@ function renderTones(){
       <p class="live tnow">${c?`Spiller <b>${cName}</b> · ${c.notes.map(m=>noteName(m)).join(' · ')}`:'<span class="mute">Trykk på grunntonen. Treklangen ligger til du trykker Stopp.</span>'}</p>
     </section>
   </div>
-  <label class="clkrow tvol"><span>Volum</span><input type="range" id="toneVol" min="0" max="100" step="5" value="${Math.round(Tone.vol*100)}" aria-label="Volum på referansetoner"><output>${Math.round(Tone.vol*100)} %</output></label>`;
+  <label class="clkrow tvol"><span>Volum</span><input type="range" id="toneVol" min="0" max="150" step="5" value="${Math.round(Tone.vol*100)}" aria-label="Volum på referansetoner"><output>${Math.round(Tone.vol*100)} %</output></label>`;
   box.onclick=ev=>{
     if(ev.target.closest('[data-tg]')){ts.show=false;renderTones();return}
     const k=ev.target.closest('[data-k]'),s=ev.target.closest('[data-stop]'),o=ev.target.closest('[data-oct]'),q=ev.target.closest('[data-q]');
@@ -737,7 +744,7 @@ function bindDetail(e){
   $('#mBeats').onchange=()=>{saveM();if(metro.on)metro.beats=+$('#mBeats').value};
   $('#mPlay').onclick=()=>{if(busy())return;metro.on?metro.stop():metro.start(getBpm(),+$('#mBeats').value)};
   }
-  $('#recBtn').onclick=()=>{if(busy())stopRec();else{if(rec.listening)stopListen(null);if(rec.pending){rec.pending=null;rec.rating=0;const pb=$('#pending');if(pb)pb.innerHTML=''}metro.stop();startRec()}};
+  $('#recBtn').onclick=()=>{if(vox)unlockPlayer();if(busy())stopRec();else{if(rec.listening)stopListen(null);if(rec.pending){player.pause();rec.pending=null;rec.rating=0;const pb=$('#pending');if(pb)pb.innerHTML=''}metro.stop();startRec()}};
   $('#logOnly').onclick=()=>{if(busy())return;if(rec.listening)stopListen(null);rec.pending={exId:e.id,blob:null,dur:0,bpm:vox?null:getBpm(),metro:false,vox};rec.rating=0;showPending()};
   view.querySelector('.takes')?.addEventListener('click',async ev=>{
     const b=ev.target.closest('button[data-a]');if(!b)return;const li=b.closest('.take');const x=takes.find(t=>t.id===li.dataset.id);if(!x)return;
