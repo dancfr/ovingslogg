@@ -432,7 +432,7 @@ async function openMic(){
   if(!navigator.mediaDevices?.getUserMedia){recMsg('Denne nettleseren gir ikke mikrofontilgang her. Åpne fila i Chrome, Edge eller Safari.');return false}
   setSession('play-and-record');
   clearTimeout(rec.releaseT);
-  try{if(!(rec.mic&&rec.mic.getTracks().some(t=>t.readyState==='live')))rec.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});rec.stream=rec.mic}
+  try{if(warming)await warming;if(!micLive())rec.mic=await getMicStream();rec.stream=rec.mic}
   catch(e){setSession('playback');recMsg('Fikk ikke tilgang til mikrofonen ('+e.name+'). '+(IOS?'Sjekk Innstillinger → Apper → Safari → Mikrofon, eller trykk «Tillat» når iPhonen spør.':'Sjekk at nettleseren har lov til å bruke mikrofon.'));return false}
   const ac=getAC();rec.src=ac.createMediaStreamSource(rec.stream);rec.an=ac.createAnalyser();rec.an.fftSize=1024;rec.src.connect(rec.an);
   const tr=Tempo.tracker(ac.sampleRate);rec.tr=tr;rec.sp=ac.createScriptProcessor(2048,1,1);rec.sp.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);tr.push(d);if(rec.ring)rec.ring.push(d)};
@@ -459,7 +459,22 @@ function listenStep(r){
 function updListenBtn(){const b=$('#listen');if(b)b.textContent=rec.listening?'Stopp lytting':'Finn tempo nå'}
 // Mikrofonen holdes åpen en stund etter bruk, så nettleseren ikke spør om tillatelse for hvert opptak.
 const MIC_HOLD=10*60*1000;
-function releaseMic(){clearTimeout(rec.releaseT);if(rec.stream)return;rec.mic?.getTracks().forEach(t=>t.stop());rec.mic=null;if(!Tone.ch.note&&!Tone.ch.chord)setSession('playback')}
+// Ren mikrofon uten stemme-/samtalebehandling (den demper både avspilling og opptak).
+async function getMicStream(){
+  const base={noiseSuppression:false,autoGainControl:false,channelCount:1};
+  try{return await navigator.mediaDevices.getUserMedia({audio:{...base,echoCancellation:{exact:false}}})}
+  catch(e){if(e.name!=='OverconstrainedError'&&e.name!=='TypeError')throw e;return await navigator.mediaDevices.getUserMedia({audio:{...base,echoCancellation:false}})}
+}
+const micLive=()=>!!(rec.mic&&rec.mic.getTracks().some(t=>t.readyState==='live'));
+// Sang: mikrofonen slås på allerede når pianoet starter, så lyden ikke endrer seg når du trykker «Ta opp».
+let warming=null;
+async function warmMic(){
+  clearTimeout(rec.releaseT);rec.releaseT=setTimeout(releaseMic,MIC_HOLD);
+  if(micLive()||warming||!navigator.mediaDevices?.getUserMedia)return;
+  setSession('play-and-record');
+  warming=getMicStream().then(s=>{if(micLive())s.getTracks().forEach(t=>t.stop());else rec.mic=s}).catch(()=>{}).finally(()=>{warming=null});
+}
+function releaseMic(){clearTimeout(rec.releaseT);if(rec.stream)return;if(Tone.ch.note||Tone.ch.chord){rec.releaseT=setTimeout(releaseMic,MIC_HOLD);return}rec.mic?.getTracks().forEach(t=>t.stop());rec.mic=null;if(!Tone.ch.note&&!Tone.ch.chord)setSession('playback')}
 function cleanupStream(){clearInterval(rec.live);keepAwake(false);clearTimeout(rec.releaseT);rec.releaseT=setTimeout(releaseMic,MIC_HOLD);if(rec.sp)rec.sp.onaudioprocess=null;try{rec.sp?.disconnect();rec.mute?.disconnect()}catch(e){}rec.sp=rec.mute=rec.tr=null;const lb=$('#liveBpm');if(lb)lb.textContent='';cancelAnimationFrame(rec.raf);try{rec.src?.disconnect()}catch(e){}rec.stream=rec.src=rec.an=null;const l=$('#lvl');if(l)l.style.width='0'}
 
 async function startRec(){
@@ -549,7 +564,7 @@ const Tone={vol:ls.get('toneVol',.7),out:null,wave:null,ch:{note:null,chord:null
     const out=ac.createGain();o.connect(lp);lp.connect(g);g.connect(out);ns.connect(nf);nf.connect(ng);ng.connect(out);o.start(t);ns.start(t);
     return{out,stop(t2){try{if(g.gain.cancelAndHoldAtTime)g.gain.cancelAndHoldAtTime(t2);else{g.gain.cancelScheduledValues(t2);g.gain.setValueAtTime(.4,t2)}g.gain.setTargetAtTime(.0001,t2,.1);o.stop(t2+1.2)}catch(e){}}};
   },
-  play(ch,notes){if(IOS)setSession('play-and-record');const ac=getAC(),t=ac.currentTime+.01,old=this.ch[ch];if(old)old.voices.forEach(v=>v.stop(t));
+  play(ch,notes){warmMic();const ac=getAC(),t=ac.currentTime+.01,old=this.ch[ch];if(old)old.voices.forEach(v=>v.stop(t));
     const sc=notes.length>1?.24:.4,dest=this.master();
     this.ch[ch]={notes,voices:notes.map(m=>{const v=this.voice(m,t);v.out.gain.value=sc;v.out.connect(dest);return v})}},
   stop(ch){const c=this.ch[ch];if(!c)return;const t=AC.currentTime;c.voices.forEach(v=>v.stop(t));this.ch[ch]=null;if(!this.ch.note&&!this.ch.chord&&!rec.mic)setSession('playback')},
