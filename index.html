@@ -145,6 +145,12 @@ dialog label{display:grid;gap:4px;font-size:14px;font-weight:600}
 .wk{flex:1 1 0;position:relative;border:1px solid #cfc8b8;border-radius:0 0 8px 8px;background:#fffdf8;color:#6a675f;display:flex;align-items:flex-end;justify-content:center;padding:0 0 8px;font-size:12px;font-weight:600;cursor:pointer;margin-right:-1px}
 .bk{position:absolute;top:0;height:60%;transform:translateX(-50%);background:#1d1d22;border:0;border-radius:0 0 6px 6px;z-index:1;cursor:pointer;padding:0}
 .wk.on{background:var(--acc);color:#111;border-color:var(--acc)}.bk.on{background:var(--acc)}
+.kbd button{-webkit-touch-callout:none}
+.wk span{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.1}.wk small{font-size:10px;font-weight:700;opacity:.8}
+.wk.off{background:#e4ded2;color:#b3ada2}.bk.off{background:#6b6b73}
+.wk.ton span::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--acc);margin-bottom:3px}.wk.on.ton span::before{background:#111}
+.bk.ton{box-shadow:inset 0 -7px 0 var(--acc)}.bk.on.ton{box-shadow:inset 0 -7px 0 #fff}
+.tkey{font-size:14px;font-weight:600;color:var(--mute);margin-left:4px}
 .wk:focus-visible,.bk:focus-visible{z-index:2}
 .tnow{margin:0}
 .tvol{margin-top:10px;max-width:420px}
@@ -571,22 +577,34 @@ const Tone={vol:ls.get('toneVol',.7),out:null,wave:null,ch:{note:null,chord:null
   stopAll(){this.stop('note');this.stop('chord')},
   setVol(v){this.vol=v;ls.set('toneVol',v);if(this.out)this.out.gain.setTargetAtTime(v,AC.currentTime,.03)}
 };
-const ts={show:false,noteOct:ls.get('noteOct',4),chordOct:ls.get('chordOct',3),qual:ls.get('qual','dur'),root:null};
+const ts={show:false,noteOct:ls.get('noteOct',4),chordOct:ls.get('chordOct',3),qual:ls.get('qual','dur'),diat:ls.get('diat',true),tonic:ls.get('tonic',0)};
 const triad=(r,q)=>[r,r+(q==='moll'?3:4),r+7];
 const WHITE=new Set([0,2,4,5,7,9,11]);
-function kbd(kind,start,count,on,lab){
+// Diatoniske akkorder: dur = durskala, moll = naturlig moll. Akkorden bygges av trinnene i tonearten.
+const SCALES={dur:[0,2,4,5,7,9,11],moll:[0,2,3,5,7,8,10]};
+const ROM={dur:['I','ii','iii','IV','V','vi','vii°'],moll:['i','ii°','III','iv','v','VI','VII']};
+const keyName=()=>NN[ts.tonic]+'-'+ts.qual;
+function diaChord(m){const sc=SCALES[ts.qual],i=sc.indexOf(((m%12)-ts.tonic+12)%12);if(i<0)return null;
+  const iv=j=>(sc[(i+j)%7]-sc[i]+12)%12,t3=iv(2),t5=iv(4);
+  return{notes:[m,m+t3,m+t5],name:NN[m%12]+(t3===4?'-dur':t5===6?'-dim':'-moll'),rom:ROM[ts.qual][i],diat:true}}
+function freeChord(m){return{notes:triad(m,ts.qual),name:NN[m%12]+'-'+ts.qual,rom:'',diat:false}}
+function playChord(root){const d=ts.diat?diaChord(root):freeChord(root);if(!d){Tone.stop('chord');return false}Tone.play('chord',d.notes);Object.assign(Tone.ch.chord,d);return true}
+function kbd(kind,start,count,on,lab,extra=()=>''){
   const ms=[...Array(count).keys()].map(i=>start+i),wh=ms.filter(m=>WHITE.has(m%12)),W=wh.length;
-  const key=(m,cls,style='')=>`<button type="button" class="${cls}${on.has(m)?' on':''}" data-k="${kind}" data-m="${m}" aria-label="${kind==='chord'?NN[m%12]+'-'+ts.qual:noteName(m)}" aria-pressed="${on.has(m)}"${style}>${cls==='wk'?`<span>${lab(m)}</span>`:''}</button>`;
+  const al=m=>{if(kind!=='chord')return noteName(m);const d=ts.diat?diaChord(m):freeChord(m);return d?(d.rom?d.rom+', ':'')+d.name:NN[m%12]+', ikke i tonearten'};
+  const key=(m,cls,style='')=>`<button type="button" class="${cls}${on.has(m)?' on':''}${extra(m)}" data-k="${kind}" data-m="${m}" aria-label="${al(m)}" aria-pressed="${on.has(m)}"${style}>${cls==='wk'?`<span>${lab(m)}</span>`:''}</button>`;
   return `<div class="kbd">${wh.map(m=>key(m,'wk')).join('')}${ms.filter(m=>!WHITE.has(m%12)).map(m=>{const wi=wh.filter(w=>w<m).length;return key(m,'bk',` style="left:${(wi/W*100).toFixed(3)}%;width:${(.62/W*100).toFixed(3)}%"`)}).join('')}</div>`;
 }
+let lpT=null,lpFired=false;
 function renderTones(){
   const box=$('#tones');if(!box)return;
   if(!ts.show){const on=!!(Tone.ch.note||Tone.ch.chord);
     box.innerHTML=`<div class="row"><button type="button" class="btn" data-tg="1">Vis piano</button>${on?'<span class="mute small">Referansetonen spiller</span><button type="button" class="btn sm stopb" data-stopall="1">■ Stopp</button>':''}</div>`;
-    box.onclick=ev=>{if(ev.target.closest('[data-tg]')){ts.show=true;renderTones()}else if(ev.target.closest('[data-stopall]')){Tone.stopAll();renderTones()}};return}
+    box.onclick=ev=>{if(ev.target.closest('[data-tg]')){ts.show=true;renderTones()}else if(ev.target.closest('[data-stopall]')){Tone.stopAll();renderTones()}};box.onpointerdown=null;return}
   const n=Tone.ch.note,c=Tone.ch.chord,nm=n?n.notes[0]:null;
   const ns=12*(ts.noteOct+1),cs=12*(ts.chordOct+1);
-  const cName=c?NN[c.notes[0]%12]+'-'+(c.q==='moll'?'moll':'dur'):'';
+  const cExtra=m=>(ts.diat&&!diaChord(m)?' off':'')+(ts.diat&&m%12===ts.tonic?' ton':'');
+  const idle=ts.diat?`<span class="mute">Trykk på en tangent for akkorden på det trinnet. <b>Hold inne</b> en tangent for å gjøre den til grunntone.</span>`:'<span class="mute">Trykk på grunntonen. Treklangen ligger til du trykker Stopp.</span>';
   box.innerHTML=`<div class="row" style="margin-bottom:10px"><button type="button" class="btn" data-tg="0">Skjul piano</button></div><div class="tonegrid">
     <section class="panel tones">
       <div class="row"><h2 class="grow">Referansetone</h2><button type="button" class="btn stopb" data-stop="note" ${n?'':'disabled'}>■ Stopp</button></div>
@@ -595,25 +613,37 @@ function renderTones(){
       <p class="live tnow">${n?`Spiller <b>${noteName(nm)}</b> · ${Tone.freq(nm).toFixed(1).replace('.',',')} Hz`:'<span class="mute">Trykk på en tangent. Tonen ligger til du trykker Stopp.</span>'}</p>
     </section>
     <section class="panel tones">
-      <div class="row"><h2 class="grow">Akkorder</h2><button type="button" class="btn stopb" data-stop="chord" ${c?'':'disabled'}>■ Stopp</button></div>
-      <div class="row tctl"><div class="seg" style="margin:0"><button type="button" data-q="dur" aria-pressed="${ts.qual==='dur'}">Dur</button><button type="button" data-q="moll" aria-pressed="${ts.qual==='moll'}">Moll</button></div>
-        <span class="grow"></span><span class="lbl" style="margin:0">Oktav</span><div class="oct"><button type="button" class="btn sm" data-oct="chord" data-d="-1" aria-label="Oktav ned" ${ts.chordOct<=1?'disabled':''}>−</button><b>${ts.chordOct}</b><button type="button" class="btn sm" data-oct="chord" data-d="1" aria-label="Oktav opp" ${ts.chordOct>=5?'disabled':''}>+</button></div></div>
-      ${kbd('chord',cs,12,new Set(c?[c.notes[0]]:[]),m=>NN[m%12])}
-      <p class="live tnow">${c?`Spiller <b>${cName}</b> · ${c.notes.map(m=>noteName(m)).join(' · ')}`:'<span class="mute">Trykk på grunntonen. Treklangen ligger til du trykker Stopp.</span>'}</p>
+      <div class="row"><h2 class="grow">Akkorder${ts.diat?` <span class="tkey">i ${keyName()}</span>`:''}</h2><button type="button" class="btn stopb" data-stop="chord" ${c?'':'disabled'}>■ Stopp</button></div>
+      <div class="row tctl">
+        <div class="seg" style="margin:0"><button type="button" data-dia="1" aria-pressed="${ts.diat}">Diatonisk</button><button type="button" data-dia="0" aria-pressed="${!ts.diat}">Fri</button></div>
+        <div class="seg" style="margin:0"><button type="button" data-q="dur" aria-pressed="${ts.qual==='dur'}">Dur</button><button type="button" data-q="moll" aria-pressed="${ts.qual==='moll'}">Moll</button></div>
+        <span class="grow"></span><div class="oct"><span class="lbl" style="margin:0">Oktav</span><button type="button" class="btn sm" data-oct="chord" data-d="-1" aria-label="Oktav ned" ${ts.chordOct<=1?'disabled':''}>−</button><b>${ts.chordOct}</b><button type="button" class="btn sm" data-oct="chord" data-d="1" aria-label="Oktav opp" ${ts.chordOct>=5?'disabled':''}>+</button></div></div>
+      ${kbd('chord',cs,12,new Set(c?[c.notes[0]]:[]),m=>{if(!ts.diat)return NN[m%12];const d=diaChord(m);return d?`${NN[m%12]}<small>${d.rom}</small>`:NN[m%12]},cExtra)}
+      <p class="live tnow">${c?`Spiller <b>${c.rom?c.rom+' · ':''}${c.name}</b> · ${c.notes.map(m=>noteName(m)).join(' · ')}`:idle}</p>
     </section>
   </div>
   <label class="clkrow tvol"><span>Volum</span><input type="range" id="toneVol" min="0" max="150" step="5" value="${Math.round(Tone.vol*100)}" aria-label="Volum på referansetoner"><output>${Math.round(Tone.vol*100)} %</output></label>`;
+  const reChord=()=>{const cur=Tone.ch.chord;if(cur)playChord(cur.notes[0])};
+  // hold inne en tangent i akkordpianoet (diatonisk) = ny grunntone
+  box.onpointerdown=ev=>{const k=ev.target.closest('[data-k="chord"]');lpFired=false;clearTimeout(lpT);if(!k||!ts.diat)return;
+    lpT=setTimeout(()=>{lpFired=true;ts.tonic=+k.dataset.m%12;ls.set('tonic',ts.tonic);reChord();renderTones();toast('Grunntone: '+keyName());try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}},500)};
+  box.onpointerup=box.onpointercancel=()=>clearTimeout(lpT);
+  box.oncontextmenu=ev=>{if(ev.target.closest('[data-k]'))ev.preventDefault()};
   box.onclick=ev=>{
+    if(lpFired){lpFired=false;return}
     if(ev.target.closest('[data-tg]')){ts.show=false;renderTones();return}
-    const k=ev.target.closest('[data-k]'),s=ev.target.closest('[data-stop]'),o=ev.target.closest('[data-oct]'),q=ev.target.closest('[data-q]');
+    const k=ev.target.closest('[data-k]'),s=ev.target.closest('[data-stop]'),o=ev.target.closest('[data-oct]'),q=ev.target.closest('[data-q]'),dia=ev.target.closest('[data-dia]');
     if(k){const m=+k.dataset.m;
       if(k.dataset.k==='note'){if(Tone.ch.note&&Tone.ch.note.notes[0]===m)Tone.stop('note');else Tone.play('note',[m])}
-      else{const cur=Tone.ch.chord;if(cur&&cur.notes[0]===m&&cur.q===ts.qual)Tone.stop('chord');else{Tone.play('chord',triad(m,ts.qual));Tone.ch.chord.q=ts.qual}}}
+      else{const cur=Tone.ch.chord,want=ts.diat?diaChord(m):freeChord(m);
+        if(!want){toast(NN[m%12]+' er ikke i '+keyName()+'. Hold inne for å gjøre den til grunntone.');return}
+        if(cur&&cur.notes[0]===m&&cur.name===want.name)Tone.stop('chord');else playChord(m)}}
     else if(s)Tone.stop(s.dataset.stop);
     else if(o){const d=+o.dataset.d;
       if(o.dataset.oct==='note'){ts.noteOct=Math.min(6,Math.max(1,ts.noteOct+d));ls.set('noteOct',ts.noteOct);const cur=Tone.ch.note;if(cur)Tone.play('note',[cur.notes[0]+12*d])}
-      else{ts.chordOct=Math.min(5,Math.max(1,ts.chordOct+d));ls.set('chordOct',ts.chordOct);const cur=Tone.ch.chord;if(cur){Tone.play('chord',triad(cur.notes[0]+12*d,cur.q));Tone.ch.chord.q=cur.q}}}
-    else if(q){ts.qual=q.dataset.q;ls.set('qual',ts.qual);const cur=Tone.ch.chord;if(cur&&cur.q!==ts.qual){Tone.play('chord',triad(cur.notes[0],ts.qual));Tone.ch.chord.q=ts.qual}}
+      else{ts.chordOct=Math.min(5,Math.max(1,ts.chordOct+d));ls.set('chordOct',ts.chordOct);const cur=Tone.ch.chord;if(cur)playChord(cur.notes[0]+12*d)}}
+    else if(q){ts.qual=q.dataset.q;ls.set('qual',ts.qual);reChord()}
+    else if(dia){ts.diat=dia.dataset.dia==='1';ls.set('diat',ts.diat);reChord()}
     else return;
     renderTones();
   };
