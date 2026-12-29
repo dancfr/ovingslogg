@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Øvingslogg</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Øvingslogg">
+<meta name="theme-color" content="#d9962b">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#f3f0e8;--panel:#fffdf7;--line:#dcd5c6;--ink:#1a1a1e;--mute:#6a675f;--acc:#d9962b;--rec:#e0342a}
+@media (prefers-color-scheme:dark){:root{--bg:#141519;--panel:#1d1e24;--line:#32343c;--ink:#eeebe4;--mute:#9b988f}}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0;line-height:1.1}
+h1{font-size:clamp(32px,6vw,48px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:20px;font-weight:600}
+.mute{color:var(--mute)}.small{font-size:14px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--acc);color:#111;transition:background .25s}
+.hwrap{max-width:1100px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.brand{font-weight:700;font-size:18px;margin-right:auto}
+#tabs{width:100%;display:flex;gap:4px;overflow-x:auto}
+#tabs button{flex:1 1 auto;min-height:48px;padding:10px clamp(6px,2vw,18px);border:0;border-radius:12px 12px 0 0;background:rgb(0 0 0/.12);color:#111;font-weight:600;font-size:clamp(14px,3.9vw,17px);cursor:pointer}
+#tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.hbtn{min-height:40px;padding:6px 14px;border-radius:999px;border:1.5px solid rgb(0 0 0/.35);background:transparent;color:#111;font-weight:600;cursor:pointer}
+</style>
+<header>
+  <div class="hwrap">
+    <span class="brand">Øvingslogg</span>
+    <button class="hbtn" id="backupBtn">Lagre og eksporter</button>
+    <nav id="tabs" role="tablist" aria-label="Instrumenter"></nav>
+  </div>
+</header>
+
+<style>
+main{max-width:1100px;margin:0 auto;padding:22px max(16px,env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:grid;gap:22px}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);font-weight:600;cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.sm{min-height:36px;padding:4px 12px;font-size:14px}
+.btn.ghost{background:transparent}
+.btn.danger{color:var(--rec)}
+.link{background:none;border:0;padding:6px 0;color:var(--mute);text-decoration:underline;cursor:pointer;justify-self:start}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grow{flex:1}
+.badge{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;background:color-mix(in srgb,var(--acc) 22%,transparent);margin-bottom:6px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.stat b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--mute)}
+.stat.hi b{color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
+.card{display:grid;gap:4px;text-align:left;padding:16px;border-radius:16px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.card:hover{border-color:var(--acc)}
+.cname{font-size:19px;line-height:1.2}
+.big{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.big small{font-size:14px;font-weight:500;color:var(--mute)}
+.spark{width:100%;height:36px;display:block}
+.empty{background:var(--panel);border:1.5px dashed var(--line);border-radius:16px;padding:32px;text-align:center;display:grid;gap:12px;justify-items:center}
+.back{justify-self:start;background:none;border:0;padding:6px 0;font-weight:600;cursor:pointer;color:var(--mute)}
+.notes{margin:8px 0 0;max-width:70ch;white-space:pre-wrap;color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:12px}
+.prog{height:12px;border-radius:99px;background:var(--line);overflow:hidden}
+.prog i{display:block;height:100%;background:var(--acc);border-radius:99px}
+#chart{width:100%;display:block}
+#chart text{fill:var(--mute);font-size:12px}
+#chart .grid line{stroke:var(--line)}
+</style>
+
+<style>
+.rec{background:var(--panel);border:2px solid var(--acc);border-radius:18px;padding:16px;display:grid;gap:16px}
+.recgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.bpmrow{display:flex;gap:6px;align-items:center}
+.bpmrow button{min-width:44px;min-height:48px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;cursor:pointer}
+.bpmrow input{width:100%;max-width:120px;min-height:56px;text-align:center;font-size:32px;font-weight:700;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);font-variant-numeric:tabular-nums}
+.lbl{font-size:13px;font-weight:600;color:var(--mute);display:block;margin-bottom:6px}
+.chk{display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+select,input[type=number],input[type=text],textarea{font-size:16px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg)}
+.recmain{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.recbtn{min-height:64px;min-width:170px;padding:10px 24px;border-radius:999px;border:0;background:var(--rec);color:#fff;font-size:20px;font-weight:700;cursor:pointer}
+.recbtn.on{background:var(--ink);color:var(--bg)}
+.recbtn.count{background:#b8860b}
+.time{font-size:36px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.meter{height:8px;width:min(260px,60vw);background:var(--line);border-radius:9px;overflow:hidden;margin-top:8px}
+.meter i{display:block;height:100%;width:0;background:var(--acc)}
+.dot{width:16px;height:16px;border-radius:50%;background:var(--line);display:inline-block;vertical-align:middle;margin-left:8px}
+.dot.flash{background:var(--acc)}.dot.flash.a{background:var(--rec)}
+.pend{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:12px}
+.pend audio{width:100%}
+.stars{display:flex;gap:4px}
+.stars button{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:20px;cursor:pointer;color:var(--mute)}
+.stars button.on{color:var(--acc);border-color:var(--acc)}
+.takes{list-style:none;margin:0;padding:0;display:grid}
+.take{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.take:first-child{border-top:0}
+.tbpm{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;min-width:3.2ch;text-align:right}
+.tbpm small{display:block;font-size:11px;font-weight:600;color:var(--mute);line-height:1}
+.tnote{display:block;color:var(--mute);font-size:14px;white-space:pre-wrap}
+.tact{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tplayer{grid-column:1/-1}.tplayer audio{width:100%}
+.tstar{color:var(--acc);letter-spacing:1px}
+@media(max-width:560px){.take{grid-template-columns:auto minmax(0,1fr)}.tact{grid-column:1/-1;justify-content:flex-start}}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:8px}
+.seg button{min-height:40px;padding:6px 12px;border:0;background:var(--bg);font-weight:600;cursor:pointer;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.live{font-weight:600;min-height:1.5em;margin-top:6px}
+.det{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.det b{font-size:22px;font-variant-numeric:tabular-nums}
+.conf{font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;border:1px solid currentColor}
+.conf.lav{color:var(--rec)}
+.tdet{grid-column:1/-1}
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:20px;width:min(520px,calc(100vw - 24px))}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+dialog form,dialog .dbody{display:grid;gap:12px}
+dialog label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bkopt{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}
+.bkopt b{display:block}.bkopt span{display:block;font-size:14px;color:var(--mute)}.bkopt .btn{flex:none}
+.clk{display:grid;gap:2px;margin-top:6px}
+.clkrow{display:flex;gap:10px;align-items:center;font-size:14px;font-weight:600}
+.clkrow input{flex:1;accent-color:var(--acc);min-height:36px}
+.clkrow output{min-width:3.5em;text-align:right;font-variant-numeric:tabular-nums}
+.tonegrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:12px}
+.tones{gap:10px}.tctl{gap:10px}
+.oct{display:flex;align-items:center;gap:8px}.oct b{min-width:5.5ch;text-align:center;font-variant-numeric:tabular-nums}
+.stopb{background:var(--rec);border-color:var(--rec);color:#fff}.stopb:disabled{background:transparent;border-color:var(--line);color:var(--mute);cursor:default}
+.kbd{position:relative;display:flex;height:150px;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.wk{flex:1 1 0;position:relative;border:1px solid #cfc8b8;border-radius:0 0 8px 8px;background:#fffdf8;color:#6a675f;display:flex;align-items:flex-end;justify-content:center;padding:0 0 8px;font-size:12px;font-weight:600;cursor:pointer;margin-right:-1px}
+.bk{position:absolute;top:0;height:60%;transform:translateX(-50%);background:#1d1d22;border:0;border-radius:0 0 6px 6px;z-index:1;cursor:pointer;padding:0}
+.wk.on{background:var(--acc);color:#111;border-color:var(--acc)}.bk.on{background:var(--acc)}
+.wk:focus-visible,.bk:focus-visible{z-index:2}
+.tnow{margin:0}
+.tvol{margin-top:10px;max-width:420px}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#toast.show{opacity:1}
+</style>
+
+<main id="view"><p class="mute">Laster …</p></main>
+
+<dialog id="exDlg">
+  <form id="exForm">
+    <h2 id="exDlgTitle">Ny øvelse</h2>
+    <label>Navn<input type="text" name="name" required maxlength="80" placeholder="f.eks. C-dur skala, 4 oktaver i 16-deler"></label>
+    <label>Type<select name="type">
+      <option value="teknisk">Teknisk øvelse</option>
+      <option value="repertoar">Repertoar / låt</option>
+      <option value="annet">Annet</option>
+    </select></label>
+    <div class="two">
+      <label>Start-BPM<input type="number" name="startBpm" min="20" max="400" inputmode="numeric"></label>
+      <label>Mål-BPM<input type="number" name="target" min="20" max="400" inputmode="numeric"></label>
+    </div>
+    <label>Notater<textarea name="notes" rows="3" placeholder="Fingersetting, fokus, kilde …"></textarea></label>
+    <div class="row">
+      <button type="button" class="btn ghost danger" id="exDelete">Slett øvelse</button>
+      <span class="grow"></span>
+      <button type="button" class="btn" id="exCancel">Avbryt</button>
+      <button type="submit" class="btn primary">Lagre</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="bkDlg">
+  <div class="dbody">
+    <h2>Lagre og eksporter</h2>
+    <p class="mute small" style="margin:0">Alt du gjør i appen lagres automatisk på denne enheten. Eksporter for å ta vare på historikken eller flytte den til en annen enhet, for eksempel telefonen.</p>
+    <p class="small" id="usage" style="margin:0"></p>
+    <div class="bkopt"><div><b>Historikk</b><span>Øvelser, BPM, notater og vurderinger – uten lydopptak. Liten fil, kan importeres på telefonen.</span></div><button class="btn primary" id="expHist">Eksporter</button></div>
+    <div class="bkopt"><div><b>Regneark (CSV)</b><span>Alle økter som tabell, for Numbers, Excel eller Google Sheets.</span></div><button class="btn" id="expCsv">Eksporter</button></div>
+    <div class="bkopt"><div><b>Full backup med lyd</b><span>Alt inkludert lydopptakene. Kan bli stor.</span></div><button class="btn" id="expBtn">Lag backup</button></div>
+    <div class="bkopt"><div><b>Importer</b><span>Henter inn historikk eller backup. Det som ligger her fra før, blir beholdt.</span></div><label class="btn" style="display:inline-flex;align-items:center">Velg fil<input type="file" id="impFile" accept=".json,application/json,text/plain" hidden></label></div>
+    <div class="row"><span class="grow"></span><button class="btn" id="bkClose">Lukk</button></div>
+  </div>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script>
+{
+const INST=[{id:'piano',name:'Piano',acc:'#d9962b'},{id:'sang',name:'Sang',acc:'#e0604a'},{id:'gitar',name:'Gitar',acc:'#2fa39a'},{id:'bass',name:'Bass',acc:'#9b6bd6'},{id:'trommer',name:'Trommer',acc:'#5b82dd'}];
+const TYPES={teknisk:'Teknisk øvelse',repertoar:'Repertoar / låt',annet:'Annet'};
+const $=s=>document.querySelector(s);
+const view=$('#view');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const ls={get(k,d){try{const v=localStorage.getItem('ol_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ol_'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- lagring (IndexedDB) ---------- */
+let db,exercises=[],takes=[];
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('ovingslogg',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('exercises',{keyPath:'id'});d.createObjectStore('takes',{keyPath:'id'});d.createObjectStore('audio',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+const req=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const os=(s,m='readonly')=>db.transaction(s,m).objectStore(s);
+const put=(s,v)=>req(os(s,'readwrite').put(v));
+const del=(s,k)=>req(os(s,'readwrite').delete(k));
+const getAll=s=>req(os(s).getAll());
+const getOne=(s,k)=>req(os(s).get(k));
+async function putAudio(id,blob){try{await put('audio',{id,blob})}catch(e){await put('audio',{id,buf:await blob.arrayBuffer(),type:blob.type})}}
+async function getAudio(id){const r=await getOne('audio',id);if(!r)return null;return r.blob||new Blob([r.buf],{type:r.type})}
+
+/* ---------- hjelpere ---------- */
+const sod=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
+const fmtDur=s=>{s=Math.round(s||0);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const fmtMin=s=>{const m=Math.round((s||0)/60);return m<60?m+' min':Math.floor(m/60)+' t '+(m%60)+' min'};
+const fmtDate=t=>new Date(t).toLocaleDateString('nb-NO',{day:'numeric',month:'short',year:'numeric'});
+const fmtShort=t=>new Date(t).toLocaleDateString('nb-NO',{day:'numeric',month:'short'});
+const fmtTime=t=>new Date(t).toLocaleTimeString('nb-NO',{hour:'2-digit',minute:'2-digit'});
+const ago=t=>{const d=Math.round((sod(Date.now())-sod(t))/864e5);return d<=0?'i dag':d===1?'i går':d+' dager siden'};
+const localDate=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const exTakes=id=>takes.filter(t=>t.exerciseId===id).sort((a,b)=>a.date-b.date);
+const stars=n=>n?'<span class="tstar" aria-label="'+n+' av 5">'+'★'.repeat(n)+'☆'.repeat(5-n)+'</span>':'';
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+async function saveFile(blob,name){
+  if(IOS&&navigator.canShare){const f=new File([blob],name,{type:blob.type||'application/octet-stream'});
+    if(navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}}
+  dl(blob,name);
+}
+function setSession(t){try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}
+let wake=null;
+async function keepAwake(on){try{if(on&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}else if(!on&&wake){await wake.release();wake=null}}catch(e){}}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+const safeName=s=>s.replace(/[^\p{L}\p{N} _-]/gu,'').trim().replace(/\s+/g,'_')||'opptak';
+function confirmBtn(btn,fn,label='Bekreft?'){if(btn.dataset.armed){fn();return}const old=btn.textContent;btn.dataset.armed=1;btn.textContent=label;setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent=old}},3500)}
+
+/* ---------- tilstand ---------- */
+const state={tab:ls.get('tab','piano'),ex:null};
+if(!INST.some(i=>i.id===state.tab))state.tab='piano';
+const busy=()=>rec.active||rec.counting;
+
+/* ---------- metronom ---------- */
+let AC;
+function getAC(){if(!AC){setSession('playback');AC=new (window.AudioContext||window.webkitAudioContext)()}if(AC.state!=='running')AC.resume();return AC}
+const metro={on:false,bpm:80,beats:4,next:0,beat:0,timer:0,
+  start(bpm,beats){const ac=getAC();this.stop();this.on=true;this.accent=ls.get('metro',{}).accent!==false;this.bpm=bpm;this.beats=beats;this.beat=0;this.next=ac.currentTime+.12;const first=this.next;this.timer=setInterval(()=>this.sched(),25);this.sched();updMetroBtn();return first},
+  sched(){while(this.next<AC.currentTime+.12){const a=this.accent&&this.beat%this.beats===0;this.click(this.next,a);this.next+=60/this.bpm;this.beat++}},
+  click(t,a){const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=a?1600:1000;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(a?.6:.35,t+.002);g.gain.exponentialRampToValueAtTime(.0001,t+.05);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+.07);
+    setTimeout(()=>{const d=$('#beatDot');if(!d)return;d.classList.add('flash');d.classList.toggle('a',a);setTimeout(()=>d.classList.remove('flash'),90)},Math.max(0,(t-AC.currentTime)*1000))},
+  stop(){clearInterval(this.timer);this.on=false;updMetroBtn()}};
+function updMetroBtn(){const b=$('#mPlay');if(b)b.textContent=metro.on&&!busy()?'■ Stopp metronom':'▶ Metronom'}
+
+/* ---------- tempogjenkjenning ---------- */
+const Tempo={
+  HOP:.005,
+  tracker(sr,f0=1500){
+    const w=2*Math.PI*f0/sr,c=Math.cos(w),al=Math.sin(w)/(2*.7071),a0=1+al;
+    const b0=(1+c)/2/a0,b1=-(1+c)/a0,b2=b0,a1=-2*c/a0,a2=(1-al)/a0;
+    const hop=Math.round(sr*Tempo.HOP);let x1=0,x2=0,y1=0,y2=0,acc=0,n=0;const env=[];
+    return{env,hopSec:hop/sr,push(buf){for(let i=0;i<buf.length;i++){const x=buf[i],y=b0*x+b1*x1+b2*x2-a1*y1-a2*y2;x2=x1;x1=x;y2=y1;y1=y;acc+=y*y;if(++n===hop){env.push(Math.sqrt(acc/hop));acc=0;n=0}}}};
+  },
+  detect(env,hop,from=0,prior=0){
+    const N=env.length-from;if(N*hop<3)return null;
+    const o=new Float32Array(N);let prev=Math.log(1+1000*env[from]);
+    for(let i=1;i<N;i++){const l=Math.log(1+1000*env[from+i]);o[i]=Math.max(0,l-prev);prev=l}
+    const W=Math.round(.125/hop),pre=new Float64Array(N+1);for(let i=0;i<N;i++)pre[i+1]=pre[i]+o[i];
+    const s=new Float32Array(N);for(let i=0;i<N;i++){const a=Math.max(0,i-W),b=Math.min(N,i+W+1);s[i]=Math.max(0,o[i]-(pre[b]-pre[a])/(b-a))}
+    const Lmin=Math.max(2,Math.floor(60/260/hop)),Lmax=Math.min(Math.ceil(60/38/hop),Math.floor(N/2));
+    if(Lmax<=Lmin+2)return null;
+    let e0=0;for(let i=0;i<N;i++)e0+=s[i]*s[i];if(e0<=1e-9)return null;
+    const g=new Float32Array(N);for(let i=0;i<N;i++){let v=3*s[i];if(i>0)v+=2*s[i-1];if(i<N-1)v+=2*s[i+1];if(i>1)v+=s[i-2];if(i<N-2)v+=s[i+2];g[i]=v}
+    let g0=0;for(let i=0;i<N;i++)g0+=g[i]*g[i];
+    const ac=new Float32Array(Lmax+2);
+    for(let L=Lmin-1;L<=Lmax+1;L++){let v=0;for(let i=0;i+L<N;i++)v+=g[i]*g[i+L];ac[L]=v/(N-L)*N/g0}
+    let Lc=0,best=-1;
+    for(let L=Lmin;L<=Lmax;L++){if(ac[L]<ac[L-1]||ac[L]<ac[L+1])continue;const bpm=60/(L*hop);const sc=ac[L]*(prior?Math.exp(-.5*(Math.log2(bpm/prior)/.6)**2):Math.exp(-.5*(Math.log2(bpm/110)/1.2)**2));if(sc>best){best=sc;Lc=L}}
+    if(!Lc)return null;
+    for(;;){const h=Math.round(Lc/2);if(h<Lmin)break;let hb=h;for(const j of[h-1,h+1])if(j>=Lmin&&ac[j]>ac[hb])hb=j;if(ac[hb]>=.9*ac[Lc])Lc=hb;else break}
+    const y0=ac[Lc-1],y1=ac[Lc],y2=ac[Lc+1],den=y0-2*y1+y2;const d=den<0?Math.max(-.5,Math.min(.5,(y0-y2)/(2*den))):0;
+    let P=(Lc+d)*hop;
+    // finjuster med regresjon over enkeltslag
+    const pos=[];for(let i=0;i<N;i++)if(s[i]>0)pos.push(s[i]);pos.sort((a,b)=>a-b);
+    const thr=.3*(pos[Math.floor(pos.length*.98)]||0),rad=Math.max(1,Math.round(.3*P/hop));const pk=[];
+    for(let i=1;i<N-1;i++){if(s[i]<thr)continue;let m=true;for(let j=Math.max(0,i-rad);j<=Math.min(N-1,i+rad);j++)if(s[j]>s[i]||(s[j]===s[i]&&j<i)){m=false;break}
+      if(m){const q=s[i-1]-2*s[i]+s[i+1];const dd=q<0?Math.max(-.5,Math.min(.5,(s[i-1]-s[i+1])/(2*q))):0;pk.push((i+dd)*hop)}}
+    const fit=(t0,P,f,tmax)=>{const m=new Map();for(const t of pk){if(t>tmax)break;const k=Math.round((t-t0)/P),r=t-(t0+k*P);if(Math.abs(r)<f*P){const q=m.get(k);if(!q||Math.abs(r)<Math.abs(q.r))m.set(k,{k,t,r})}}return[...m.values()]};
+    const ts=pk[0]||0;let t0=ts,used=[];
+    for(const c of pk.slice(0,16)){const u=fit(c,P,.12,c+20);if(u.length>used.length){used=u;t0=c}}
+    for(const win of[20,60,180,1e9])for(const f of[.2,.12,.07]){
+      const u=fit(t0,P,f,ts+win);if(u.length<4)break;
+      let n=u.length,sk=0,st=0,skk=0,skt=0;for(const x of u){sk+=x.k;st+=x.t;skk+=x.k*x.k;skt+=x.k*x.t}
+      const Pn=(n*skt-sk*st)/(n*skk-sk*sk);if(!(Pn>0))break;t0=(st-Pn*sk)/n;P=Pn;used=fit(t0,P,f,ts+win)}
+    let rmse=1,cov=0;if(used.length>=4){rmse=Math.sqrt(used.reduce((a,u)=>a+u.r*u.r,0)/used.length);const ks=used.map(u=>u.k);cov=used.length/(Math.max(...ks)-Math.min(...ks)+1)}
+    const conf=used.length>=6&&rmse<.015&&cov>.6?'høy':used.length>=4&&rmse<.03&&cov>.4?'middels':'lav';
+    return{bpm:60/P,conf,beats:used.length,rmse};
+  }
+};
+window.OL_tempo=Tempo;
+const isExt=()=>ls.get('metro',{}).src==='ext';
+const CONF={'høy':'sikker','middels':'ganske sikker','lav':'usikker'};
+
+/* ---------- demping av metronom i opptak ----------
+   Klikket er likt hver gang og kommer jevnt. Appen finner hvert klikk, lager en gjennomsnittsmodell
+   av hvordan det låter i rommet (instrumentet jevner seg ut), og trekker modellen fra. */
+const Click={
+  cache:new Map(),Q:1.5,FIX:true,
+  biquad(x,sr,type,f0,Q){const w=2*Math.PI*f0/sr,cw=Math.cos(w),al=Math.sin(w)/(2*Q);let b0,b1,b2;
+    if(type==='hp'){b0=(1+cw)/2;b1=-(1+cw);b2=b0}else{b0=al;b1=0;b2=-al}
+    const a0=1+al,a1=-2*cw,a2=1-al,y=new Float32Array(x.length);let x1=0,x2=0,y1=0,y2=0;
+    for(let i=0;i<x.length;i++){const v=x[i],o=(b0*v+b1*x1+b2*x2-a1*y1-a2*y2)/a0;x2=x1;x1=v;y2=y1;y1=o;y[i]=o}return y},
+  zbp(t,sr,f0,Q){let y=Click.biquad(t,sr,'bp',f0,Q).reverse();return Click.biquad(y,sr,'bp',f0,Q).reverse()},
+  goertzel(t,a,b,f,sr){const c=2*Math.cos(2*Math.PI*f/sr);let s1=0,s2=0;for(let i=a;i<b;i++){const s=t[i]+c*s1-s2;s2=s1;s1=s}return s1*s1+s2*s2-c*s1*s2},
+  async load(key,blob,bpm,narrow){
+    let c=Click.cache.get(key);if(c)return c;
+    const ab=await blob.arrayBuffer();const buf=await new Promise((res,rej)=>getAC().decodeAudioData(ab,res,rej));
+    const n=buf.length,nc=buf.numberOfChannels,x=new Float32Array(n);
+    for(let ch=0;ch<nc;ch++){const d=buf.getChannelData(ch);for(let i=0;i<n;i++)x[i]+=d[i]/nc}
+    c={x,sr:buf.sampleRate,an:Click.analyze(x,buf.sampleRate,bpm,narrow)};
+    Click.cache.set(key,c);if(Click.cache.size>3)Click.cache.delete(Click.cache.keys().next().value);
+    return c;
+  },
+  analyze(x,sr,bpm,narrow){
+    if(!(bpm>=20&&bpm<=400))return null;
+    const h=Click.biquad(x,sr,'hp',700,.707);
+    const hop=Math.max(1,Math.round(sr/1000)),nf=Math.floor(h.length/hop),env=new Float32Array(nf);
+    for(let f=0;f<nf;f++){let a=0;for(let i=f*hop,e=i+hop;i<e;i++)a+=h[i]*h[i];env[f]=a}
+    const P=60/bpm*sr,Pf=P/hop;if(nf<Pf*3)return null;
+    let best=-1,ph=0;for(let q0=0;q0<Pf;q0++){let sc=0;for(let q=q0;q<nf-1;q+=Pf){const i=Math.round(q);sc+=env[i]>env[i+1]?env[i]:env[i+1]}if(sc>best){best=sc;ph=q0}}
+    const pre=Math.round(.004*sr),L=Math.round(.1*sr),M=Math.round(.03*sr),W=Math.round(.008*sr),R=Math.max(2,Math.round(.00025*sr)),N=pre+M,ws=Math.max(4,Math.round(.0005*sr));
+    // finn hvert klikk på lydkurven (ikke enkelttopper, som kan bomme med en halv svingning)
+    let pos=[];let pred=ph*hop+hop/2;
+    while(pred+W+L+4*R+ws<x.length){const a=Math.max(pre+4*R+ws,Math.round(pred-W)),b=Math.round(pred+W);
+      const e=new Float32Array(b-a);let acc=0;for(let i=a-ws;i<a;i++)acc+=h[i]*h[i];
+      let mi=0,mv=-1;for(let i=a;i<b;i++){acc+=h[i]*h[i]-h[i-ws]*h[i-ws];e[i-a]=acc;if(acc>mv){mv=acc;mi=i-a}}
+      let on=mi;while(on>0&&e[on]>.3*mv)on--;
+      pos.push(a+on);pred=a+on+P}
+    let K=pos.length;if(K<4)return null;
+    // klikkene kommer helt jevnt: legg dem på et rett rutenett tilpasset alle klikkene (tåler litt klokkedrift)
+    {let use=pos.map((p,k)=>[k,p]),A=0,B=P;
+      for(let it=0;it<4;it++){let n=use.length,sk=0,sp=0,skk=0,skp=0;for(const[k,p]of use){sk+=k;sp+=p;skk+=k*k;skp+=k*p}
+        B=(n*skp-sk*sp)/(n*skk-sk*sk);A=(sp-B*sk)/n;
+        const res=use.map(([k,p])=>Math.abs(p-(A+B*k))).sort((a,b)=>a-b),lim=Math.max(.0005*sr,3*res[Math.floor(res.length/2)]);
+        use=pos.map((p,k)=>[k,p]).filter(([k,p])=>Math.abs(p-(A+B*k))<=lim);if(use.length<4)break}
+      if(!(Math.abs(B-P)<P*.02))return null;
+      // finjuster rutenettet: klikkmodellen fra første og andre halvdel skal ligge oppå hverandre
+      const S=Math.round(.004*sr),half=(ks)=>{const T=new Float32Array(L);let n=0;for(const k of ks){const o=Math.round(A+B*k)-pre;if(o<0||o+L+S>x.length)continue;n++;for(let i=0;i<L;i++)T[i]+=x[o+i]}return T};
+      const n0=pos.length,k1=[...Array(n0>>1).keys()],k2=[...Array(n0-(n0>>1)).keys()].map(k=>k+(n0>>1));
+      const m1=k1.reduce((a,b)=>a+b,0)/k1.length,m2=k2.reduce((a,b)=>a+b,0)/k2.length;
+      for(let it=0;it<5;it++){const T1=half(k1),T2=half(k2);let bd=0,bv=-Infinity;
+        for(let d=-S;d<=S;d++){let v=0;const a0=Math.max(0,-d),b0=Math.min(L,L-d);for(let i=a0;i<b0;i++)v+=T1[i]*T2[i+d];if(v>bv){bv=v;bd=d}}
+        if(!bd)break;const dB=bd/(m2-m1);B+=dB;A-=dB*m1}
+      pos=pos.map((_,k)=>Math.round(A+B*k)).filter(p=>p-pre>=0&&p-pre+L<x.length);K=pos.length;if(K<4)return null}
+    const all=[...Array(K).keys()];
+    const mean=(ids,off=0)=>{const T=new Float32Array(L);if(!ids.length)return T;for(const k of ids){const o=pos[k]-pre+off;if(o<0||o+L>x.length)continue;for(let i=0;i<L;i++)T[i]+=x[o+i]}for(let i=0;i<L;i++)T[i]/=ids.length;return T};
+    const ncor=(k,T)=>{const o=pos[k]-pre;let d=0,e1=0,e2=0;for(let i=0;i<N;i++){const v=x[o+i],t=T[i];d+=v*t;e1+=v*v;e2+=t*t}return d/Math.sqrt(e1*e2+1e-20)};
+    const tcor=(A,B)=>{let d=0,e1=0,e2=0;for(let i=0;i<N;i++){d+=A[i]*B[i];e1+=A[i]*A[i];e2+=B[i]*B[i]}return d/Math.sqrt(e1*e2+1e-20)};
+    // to klikktyper (aksent / vanlig) finnes ved enkel gruppering
+    const cls=new Uint8Array(K);
+    if(narrow){for(const k of all){const o=pos[k]-pre;cls[k]=Click.goertzel(x,o,o+N,1600,sr)>Click.goertzel(x,o,o+N,1000,sr)?1:0}
+      const n1=cls.reduce((a,b)=>a+b,0);if(n1<2||K-n1<2)cls.fill(0)}
+    else{const T=mean(all);let lo=0,lv=2;for(const k of all){const c=ncor(k,T);if(c<lv){lv=c;lo=k}}
+      let C0=T,C1=mean([lo]);
+      for(let it=0;it<4;it++){for(const k of all)cls[k]=ncor(k,C1)>ncor(k,C0)?1:0;const g1=all.filter(k=>cls[k]),g0=all.filter(k=>!cls[k]);if(!g1.length||!g0.length)break;C0=mean(g0);C1=mean(g1)}
+      const n1=cls.reduce((a,b)=>a+b,0),min=Math.max(2,K*.1);
+      if(n1<min||K-n1<min||tcor(C0,C1)>.8)cls.fill(0)}
+    // finjuster plassering for hvert klikk
+    let T=[mean(all.filter(k=>!cls[k])),mean(all.filter(k=>cls[k]))];
+    // kvalitet: klikket må stikke tydelig ut sammenlignet med midt mellom slagene
+    const mid=mean(all.filter(k=>pos[k]-pre+Math.round(P/2)+L<x.length),Math.round(P/2));
+    const en=(A)=>{let e=0;for(let i=pre-Math.round(.002*sr);i<N;i++)e+=A[i]*A[i];return e};
+    const eT=en(T[0])*(K-cls.reduce((a,b)=>a+b,0))/K+en(T[1])*cls.reduce((a,b)=>a+b,0)/K,ratio=eT/(en(mid)+1e-20);
+    // appens eget klikk er en ren tone: fjern alt annet enn tonen fra modellen
+    if(narrow)T=T.map(t=>{let bf=1000,bv=-1;for(let f=600;f<=2600;f+=10){const v=Click.goertzel(t,pre,N,f,sr);if(v>bv){bv=v;bf=f}}return Click.zbp(t,sr,bf,Click.Q)});
+    const rise=pre-Math.round(.0025*sr),fall=Math.round(L*.35);
+    for(const t of T){for(let i=0;i<L;i++){let w=1;if(i<rise)w=.5-.5*Math.cos(Math.PI*i/rise);else if(i>L-fall)w=.5+.5*Math.cos(Math.PI*(i-(L-fall))/fall);t[i]*=w}}
+    const a=new Float32Array(K);
+    for(const k of all){const t=T[cls[k]],o=pos[k]-pre;let d=0,e=0;for(let i=0;i<L;i++){d+=x[o+i]*t[i];e+=t[i]*t[i]}a[k]=Click.FIX?1:(e>0?Math.max(0,Math.min(1.5,d/e)):0)}
+    const h1=mean(all.filter(k=>k<K/2)),h2=mean(all.filter(k=>k>=K/2)),consist=tcor(h1,h2);
+    return{pos,cls,T,a,pre,L,K,ratio,consist,ok:ratio>3&&consist>.7};
+  },
+  render(c,level){const an=c.an,y=Float32Array.from(c.x),g=1-level;
+    for(let k=0;k<an.K;k++){const t=an.T[an.cls[k]],o=an.pos[k]-an.pre,sc=g*an.a[k];for(let i=0;i<an.L;i++)y[o+i]-=sc*t[i]}return y},
+  wav(y,sr){const n=y.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+    w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+    for(let i=0;i<n;i++){const q=Math.max(-1,Math.min(1,y[i]));v.setInt16(44+i*2,q<0?q*32768:q*32767,true)}return new Blob([b],{type:'audio/wav'})}
+};
+window.OL_click=Click;
+async function clickBlob(key,blob,bpm,narrow,level){if(level>=1)return blob;const c=await Click.load(key,blob,bpm,narrow);if(!c.an||!c.an.ok)return null;return Click.wav(Click.render(c,level),c.sr)}
+const takeClick=x=>!x.hasAudio?null:x.clickTrack?{bpm:x.clickBpm,narrow:!!x.clickNarrow}:(x.metronome&&x.bpm?{bpm:x.bpm,narrow:true}:null);
+function clickCtl(box,{key,blob,bpm,narrow,level,audio,onLevel}){
+  const d=document.createElement('div');d.className='clk';
+  d.innerHTML=`<label class="clkrow"><span>Metronom i opptaket</span><input type="range" min="0" max="100" step="5" value="${Math.round(level*100)}" aria-label="Metronomvolum i opptaket"><output>${Math.round(level*100)} %</output></label><span class="mute small clkst"></span>`;
+  box.appendChild(d);const r=d.querySelector('input'),o=d.querySelector('output'),st=d.querySelector('.clkst');let url=null;
+  const apply=async l=>{st.textContent=l<1?'Behandler …':'';r.disabled=true;
+    try{const b=await clickBlob(key,blob,bpm,narrow,l);
+      if(!b){st.textContent='Fant ingen tydelige metronomklikk i opptaket, så det spilles av som innspilt.';r.disabled=false;return}
+      const t=audio.currentTime,playing=!audio.paused;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);audio.src=url;
+      audio.addEventListener('loadedmetadata',()=>{try{audio.currentTime=Math.min(t,audio.duration||t)}catch(e){}if(playing)audio.play().catch(()=>{})},{once:true});
+      st.textContent=l<1?(l===0?'Metronomen er fjernet så godt det går.':'Metronomen er dempet til '+Math.round(l*100)+' %.'):'';onLevel&&onLevel(l);
+    }catch(e){st.textContent='Kunne ikke behandle opptaket.'}
+    r.disabled=false};
+  r.oninput=()=>{o.textContent=r.value+' %'};
+  r.onchange=()=>apply(+r.value/100);
+  return level<1?apply(level):Promise.resolve();
+}
+
+/* ---------- rullerende opptak: beholder bare de siste 60 sekundene ---------- */
+const KEEP_SEC=60;
+function makeRing(sr,sec){const n=Math.round(sr*sec),buf=new Float32Array(n);let w=0,total=0;
+  return{sr,push(d){for(let i=0;i<d.length;i++){buf[w]=d[i];w=w+1===n?0:w+1}total+=d.length},
+    last(){const m=Math.min(total,n),out=new Float32Array(m),st=(w-m+n)%n;const a=Math.min(m,n-st);out.set(buf.subarray(st,st+a),0);if(a<m)out.set(buf.subarray(0,m-a),a);return out}}}
+
+/* ---------- opptak ---------- */
+const rec={active:false,counting:false,cancel:false,stream:null,mr:null,t0:0,timer:0,raf:0,an:null,src:null,pending:null,bpm:0,rating:0};
+function pickMime(){if(!window.MediaRecorder)return'';for(const m of['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg;codecs=opus'])if(MediaRecorder.isTypeSupported?.(m))return m;return''}
+const extOf=t=>/mp4|aac|m4a/.test(t)?'m4a':/ogg/.test(t)?'ogg':/wav/.test(t)?'wav':'webm';
+function getBpm(){const v=Math.round(+($('#bpm')?.value||0));return Math.min(400,Math.max(20,v||80))}
+function setRecBtn(s){const b=$('#recBtn');if(!b)return;b.className='recbtn'+(s==='on'?' on':s==='count'?' count':'');b.textContent=s==='on'?'■ Stopp':s==='count'?'Inntelling … (avbryt)':'● Ta opp'}
+function recMsg(m){const p=$('#recMsg');if(p)p.textContent=m}
+function meterLoop(){const a=rec.an;if(!a)return;const buf=new Float32Array(a.fftSize);const f=()=>{a.getFloatTimeDomainData(buf);let pk=0;for(const v of buf)pk=Math.max(pk,Math.abs(v));const l=$('#lvl');if(l){l.style.width=Math.min(100,pk*100)+'%';l.style.background=pk>.95?'var(--rec)':''}rec.raf=requestAnimationFrame(f)};f()}
+async function openMic(){
+  if(!navigator.mediaDevices?.getUserMedia){recMsg('Denne nettleseren gir ikke mikrofontilgang her. Åpne fila i Chrome, Edge eller Safari.');return false}
+  setSession('play-and-record');
+  clearTimeout(rec.releaseT);
+  try{if(!(rec.mic&&rec.mic.getTracks().some(t=>t.readyState==='live')))rec.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});rec.stream=rec.mic}
+  catch(e){setSession('playback');recMsg('Fikk ikke tilgang til mikrofonen ('+e.name+'). '+(IOS?'Sjekk Innstillinger → Apper → Safari → Mikrofon, eller trykk «Tillat» når iPhonen spør.':'Sjekk at nettleseren har lov til å bruke mikrofon.'));return false}
+  const ac=getAC();rec.src=ac.createMediaStreamSource(rec.stream);rec.an=ac.createAnalyser();rec.an.fftSize=1024;rec.src.connect(rec.an);
+  const tr=Tempo.tracker(ac.sampleRate);rec.tr=tr;rec.sp=ac.createScriptProcessor(2048,1,1);rec.sp.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);tr.push(d);if(rec.ring)rec.ring.push(d)};
+  rec.mute=ac.createGain();rec.mute.gain.value=0;rec.src.connect(rec.sp);rec.sp.connect(rec.mute);rec.mute.connect(ac.destination);
+  meterLoop();clearInterval(rec.live);rec.live=setInterval(liveTick,1000);return true;
+}
+function liveTick(){
+  const tr=rec.tr,el=$('#liveBpm');if(!tr)return;
+  if((!isExt()||curVox())&&!rec.listening){if(el)el.textContent='';return}
+  const r=Tempo.detect(tr.env,tr.hopSec,Math.max(rec.active?rec.envStart:0,tr.env.length-Math.round(8/tr.hopSec)),rec.listening?0:getBpm());
+  const ok=r&&r.conf!=='lav';if(el)el.textContent=ok?'Hører ca. '+Math.round(r.bpm)+' BPM':'Lytter etter jevnt tempo …';
+  if(rec.listening)listenStep(ok?r:null);
+}
+let lst=[];
+const MSG_VOX='Spill en referansetone eller akkord mens du synger. Med hodetelefoner kommer bare stemmen med på opptaket.';
+const MSG_EXT='Ha telefonen nær mikrofonen, med klikket godt hørbart.',MSG_APP='Bruk hodetelefoner, så kommer ikke metronomen med på opptaket.';
+async function startListen(){if(busy())return;metro.stop();getAC();if(!await openMic())return;keepAwake(true);rec.listening=true;lst=[];rec.listenT0=Date.now();updListenBtn();recMsg('Start metronomen på telefonen – appen lytter …')}
+function stopListen(msg){rec.listening=false;cleanupStream();updListenBtn();if(msg!=null)recMsg(msg)}
+function listenStep(r){
+  lst.push(r?Math.round(r.bpm):null);const l=lst.slice(-3);
+  if(l.length===3&&l.every(v=>v&&Math.abs(v-l[2])<=1)){const v=Math.round((l[0]+l[1]+l[2])/3);const b=$('#bpm');if(b)b.value=v;stopListen('Fant '+v+' BPM. Trykk «Ta opp» når du er klar.');toast(v+' BPM');return}
+  if(Date.now()-rec.listenT0>15000)stopListen('Fant ikke et jevnt tempo. Skru opp metronomlyden eller flytt telefonen nærmere mikrofonen.');
+}
+function updListenBtn(){const b=$('#listen');if(b)b.textContent=rec.listening?'Stopp lytting':'Finn tempo nå'}
+// Mikrofonen holdes åpen en stund etter bruk, så nettleseren ikke spør om tillatelse for hvert opptak.
+const MIC_HOLD=10*60*1000;
+function releaseMic(){clearTimeout(rec.releaseT);if(rec.stream)return;rec.mic?.getTracks().forEach(t=>t.stop());rec.mic=null;setSession('playback')}
+function cleanupStream(){clearInterval(rec.live);keepAwake(false);clearTimeout(rec.releaseT);rec.releaseT=setTimeout(releaseMic,MIC_HOLD);if(rec.sp)rec.sp.onaudioprocess=null;try{rec.sp?.disconnect();rec.mute?.disconnect()}catch(e){}rec.sp=rec.mute=rec.tr=null;const lb=$('#liveBpm');if(lb)lb.textContent='';cancelAnimationFrame(rec.raf);try{rec.src?.disconnect()}catch(e){}rec.stream=rec.src=rec.an=null;const l=$('#lvl');if(l)l.style.width='0'}
+
+async function startRec(){
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){recMsg('Denne nettleseren gir ikke mikrofontilgang her. Åpne fila i Chrome, Edge eller Safari.');return}
+  getAC();const exId=state.ex;
+  if(!await openMic())return;
+  const vox=curVox(),ext=!vox&&isExt();
+  const bpm=vox?null:getBpm(),beats=vox?4:+$('#mBeats').value,mOn=!vox&&!ext&&$('#mOn').checked,count=!vox&&!ext&&$('#mCount').checked;
+  rec.bpm=bpm;rec.metroUsed=mOn;rec.cancel=false;
+  if(count){
+    rec.counting=true;setRecBtn('count');recMsg('Inntelling …');
+    const first=metro.start(bpm,beats);const at=first+beats*60/bpm;
+    await new Promise(r=>setTimeout(r,Math.max(0,(at-AC.currentTime)*1000-30)));
+    rec.counting=false;
+    if(rec.cancel){metro.stop();cleanupStream();setRecBtn('idle');recMsg('Avbrutt.');return}
+    if(!mOn)metro.stop();
+  }else if(mOn)metro.start(bpm,beats);else metro.stop();
+  const mime=pickMime();const mr=new MediaRecorder(rec.stream,mime?{mimeType:mime}:undefined);const chunks=[];
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  mr.onstop=()=>{let dur=(Date.now()-rec.t0)/1000;let blob=new Blob(chunks,{type:mr.mimeType||mime||'audio/webm'});
+    const L=rec.lastEnv,cut=rec.cut;rec.cut=null;
+    if(cut){blob=Click.wav(cut.data,cut.sr);dur=cut.data.length/cut.sr;if(L)L.start=Math.max(L.start,L.env.length-Math.round(dur/L.hop))}let det=null;try{det=L&&!vox?Tempo.detect(L.env,L.hop,L.start,rec.bpm):null}catch(e){}
+    rec.pending={exId,blob,dur,vox,bpm:vox?null:ext&&det&&det.conf!=='lav'?Math.round(det.bpm):rec.bpm,metro:rec.metroUsed,det,ext,key:'p'+uid(),clickBpm:vox?null:ext?(det&&det.conf!=='lav'?det.bpm:null):rec.bpm};rec.rating=0;showPending()};
+  keepAwake(true);rec.envStart=rec.tr?rec.tr.env.length:0;rec.limit=!ls.get('infinite',false);rec.ring=rec.limit?makeRing(AC.sampleRate,KEEP_SEC):null;rec.cut=null;rec.mr=mr;mr.start(1000);rec.t0=Date.now();rec.active=true;setRecBtn('on');recMsg(vox?'Tar opp':ext?'Tar opp – lytter etter metronomen':'Tar opp på '+bpm+' BPM');updMetroBtn();
+  let over=false;rec.timer=setInterval(()=>{const el=(Date.now()-rec.t0)/1000,t=$('#recTime');if(t)t.textContent=fmtDur(el);if(rec.limit&&el>KEEP_SEC&&!over){over=true;recMsg('Tar opp – beholder de siste 60 sekundene')}},250);
+}
+function stopRec(){
+  if(rec.counting){rec.cancel=true;return}
+  metro.stop();clearInterval(rec.timer);rec.active=false;
+  rec.lastEnv=rec.tr?{env:rec.tr.env,hop:rec.tr.hopSec,start:rec.envStart}:null;
+  if(rec.ring&&(Date.now()-rec.t0)/1000>KEEP_SEC+.5)rec.cut={data:rec.ring.last(),sr:rec.ring.sr};rec.ring=null;
+  if(rec.mr&&rec.mr.state!=='inactive')rec.mr.stop();
+  cleanupStream();setRecBtn('idle');recMsg('');updMetroBtn();
+}
+
+function showPending(){
+  const box=$('#pending');const p=rec.pending;if(!box||!p||p.exId!==state.ex)return;
+  const url=p.blob?URL.createObjectURL(p.blob):'';
+  box.innerHTML=`<div class="pend">
+    <h3>${p.blob?'Nytt opptak · '+fmtDur(p.dur):'Logg økt uten lydopptak'}</h3>
+    ${p.blob?`<audio controls src="${url}"></audio>`:''}
+    ${p.vox?'':p.det?`<div class="det"><span>Tempo i opptaket: <b id="detV">${Math.round(p.det.bpm)}</b> BPM</span><span class="conf ${p.det.conf==='lav'?'lav':''}">${CONF[p.det.conf]}</span><span class="grow"></span><button type="button" class="btn sm" data-m=".5" aria-label="Halver">÷2</button><button type="button" class="btn sm" data-m="2" aria-label="Doble">×2</button><button type="button" class="btn sm" id="detUse">Bruk</button></div>`:p.blob?`<div class="det"><span>Fant ikke et jevnt tempo i opptaket${p.ext?' – sett BPM selv':''}.</span></div>`:''}
+    <div class="row" style="align-items:flex-end;gap:14px">
+      ${p.vox?'':`<label><span class="lbl">BPM</span><input type="number" id="pBpm" min="20" max="400" value="${p.bpm}" style="width:110px"></label>`}
+      ${p.blob?'':`<label><span class="lbl">Varighet (min)</span><input type="number" id="pMin" min="0" max="600" value="10" style="width:110px"></label>`}
+      <div><span class="lbl">Hvor bra gikk det?</span><div class="stars" id="pStars">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-label="${n} av 5" class="${n<=rec.rating?'on':''}">★</button>`).join('')}</div></div>
+    </div>
+    <textarea id="pNote" rows="2" placeholder="Notat (valgfritt) – f.eks. «ren t.o.m. takt 8, stokker i overgangen»"></textarea>
+    <div class="row"><button class="btn primary" id="pSave">Lagre</button><button class="btn" id="pDiscard">Forkast</button></div>
+  </div>`;
+  box.querySelector('#pStars').onclick=e=>{const b=e.target.closest('button');if(!b)return;rec.rating=+b.dataset.n===rec.rating?0:+b.dataset.n;box.querySelectorAll('#pStars button').forEach(x=>x.classList.toggle('on',+x.dataset.n<=rec.rating))};
+  box.querySelector('#pDiscard').onclick=e=>confirmBtn(e.currentTarget,()=>{rec.pending=null;box.innerHTML=''},p.blob?'Sikker? Klikk igjen':'Forkast');
+  box.querySelector('#pSave').onclick=savePending;
+  box.querySelectorAll('.det [data-m]').forEach(b=>b.onclick=()=>{p.det.bpm*=+b.dataset.m;box.querySelector('#detV').textContent=Math.round(p.det.bpm);box.querySelector('#pBpm').value=Math.round(p.det.bpm)});
+  const du=box.querySelector('#detUse');if(du)du.onclick=()=>{box.querySelector('#pBpm').value=Math.round(p.det.bpm)};
+  const hasClick=p.blob&&p.clickBpm&&(p.metro||p.ext);
+  if(hasClick){if(p.clickLevel==null)p.clickLevel=ls.get('clickLevel',1);const au=box.querySelector('audio'),hold=document.createElement('div');au.after(hold);
+    clickCtl(hold,{key:p.key,blob:p.blob,bpm:p.clickBpm,narrow:!!p.metro,level:p.clickLevel,audio:au,onLevel:l=>{p.clickLevel=l;ls.set('clickLevel',l)}})}
+  box.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+async function savePending(){
+  const p=rec.pending;if(!p)return;
+  const id=uid();const bpm=Math.round(+($('#pBpm')?.value||0))||null;
+  const take={id,exerciseId:p.exId,date:Date.now(),bpm,duration:p.blob?p.dur:Math.round((+$('#pMin')?.value||0)*60),rating:rec.rating||null,note:$('#pNote').value.trim(),hasAudio:!!p.blob,mime:p.blob?.type||'',metronome:!!p.metro,bpmDetected:p.det?Math.round(p.det.bpm*10)/10:null,bpmConf:p.det?.conf||null,bpmSource:p.ext&&p.det&&bpm===Math.round(p.det.bpm)?'auto':'manuell'};
+  if(p.blob&&p.clickBpm&&(p.metro||p.ext)){take.clickTrack=true;take.clickBpm=p.clickBpm;take.clickNarrow=!!p.metro;take.clickLevel=p.clickLevel??1}
+  try{if(p.blob)await putAudio(id,p.blob);await put('takes',take)}catch(e){toast('Kunne ikke lagre: '+e.message);return}
+  takes.push(take);rec.pending=null;rec.rating=0;render();toast(p.blob?'Opptak lagret':'Økt logget');
+}
+
+/* ---------- referansetoner (Sang): piano med enkeltnoter og akkorder som holder til du stopper ---------- */
+const VOX=id=>id==='sang';
+const curVox=()=>{const e=exercises.find(x=>x.id===state.ex);return VOX(e?e.instrument:state.tab)};
+const NN=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+const noteName=m=>NN[m%12]+(Math.floor(m/12)-1);
+const Tone={vol:ls.get('toneVol',.7),out:null,wave:null,ch:{note:null,chord:null},
+  freq:m=>440*2**((m-69)/12),
+  master(){const ac=getAC();if(!this.out){this.out=ac.createGain();this.out.gain.value=this.vol;const c=ac.createDynamicsCompressor();c.threshold.value=-14;c.ratio.value=3;this.out.connect(c);c.connect(ac.destination)}return this.out},
+  voice(m,t){const ac=AC,f=this.freq(m);
+    if(!this.wave){const A=[0,1,.62,.4,.26,.18,.12,.08,.055,.04,.028,.02,.014,.01,.007,.005],re=new Float32Array(A.length),im=Float32Array.from(A);this.wave=ac.createPeriodicWave(re,im)}
+    const o=ac.createOscillator();o.setPeriodicWave(this.wave);o.frequency.value=f;
+    const lp=ac.createBiquadFilter();lp.type='lowpass';lp.Q.value=.3;lp.frequency.setValueAtTime(Math.min(18000,f*16),t);lp.frequency.exponentialRampToValueAtTime(Math.min(9000,Math.max(900,f*4)),t+1.8);
+    const g=ac.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(1,t+.006);g.gain.exponentialRampToValueAtTime(.55,t+.6);g.gain.exponentialRampToValueAtTime(.4,t+2.5);
+    const sr=ac.sampleRate,nb=ac.createBuffer(1,Math.round(sr*.04),sr),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=(Math.random()*2-1)*Math.exp(-i/(sr*.006));
+    const ns=ac.createBufferSource();ns.buffer=nb;const nf=ac.createBiquadFilter();nf.type='bandpass';nf.frequency.value=Math.min(5000,f*5);nf.Q.value=.8;const ng=ac.createGain();ng.gain.value=.15;
+    const out=ac.createGain();o.connect(lp);lp.connect(g);g.connect(out);ns.connect(nf);nf.connect(ng);ng.connect(out);o.start(t);ns.start(t);
+    return{out,stop(t2){try{if(g.gain.cancelAndHoldAtTime)g.gain.cancelAndHoldAtTime(t2);else{g.gain.cancelScheduledValues(t2);g.gain.setValueAtTime(.4,t2)}g.gain.setTargetAtTime(.0001,t2,.1);o.stop(t2+1.2)}catch(e){}}};
+  },
+  play(ch,notes){const ac=getAC(),t=ac.currentTime+.01,old=this.ch[ch];if(old)old.voices.forEach(v=>v.stop(t));
+    const sc=notes.length>1?.24:.4,dest=this.master();
+    this.ch[ch]={notes,voices:notes.map(m=>{const v=this.voice(m,t);v.out.gain.value=sc;v.out.connect(dest);return v})}},
+  stop(ch){const c=this.ch[ch];if(!c)return;const t=AC.currentTime;c.voices.forEach(v=>v.stop(t));this.ch[ch]=null},
+  stopAll(){this.stop('note');this.stop('chord')},
+  setVol(v){this.vol=v;ls.set('toneVol',v);if(this.out)this.out.gain.setTargetAtTime(v,AC.currentTime,.03)}
+};
+const ts={noteOct:ls.get('noteOct',4),chordOct:ls.get('chordOct',3),qual:ls.get('qual','dur'),root:null};
+const triad=(r,q)=>[r,r+(q==='moll'?3:4),r+7];
+const WHITE=new Set([0,2,4,5,7,9,11]);
+function kbd(kind,start,count,on,lab){
+  const ms=[...Array(count).keys()].map(i=>start+i),wh=ms.filter(m=>WHITE.has(m%12)),W=wh.length;
+  const key=(m,cls,style='')=>`<button type="button" class="${cls}${on.has(m)?' on':''}" data-k="${kind}" data-m="${m}" aria-label="${kind==='chord'?NN[m%12]+'-'+ts.qual:noteName(m)}" aria-pressed="${on.has(m)}"${style}>${cls==='wk'?`<span>${lab(m)}</span>`:''}</button>`;
+  return `<div class="kbd">${wh.map(m=>key(m,'wk')).join('')}${ms.filter(m=>!WHITE.has(m%12)).map(m=>{const wi=wh.filter(w=>w<m).length;return key(m,'bk',` style="left:${(wi/W*100).toFixed(3)}%;width:${(.62/W*100).toFixed(3)}%"`)}).join('')}</div>`;
+}
+function renderTones(){
+  const box=$('#tones');if(!box)return;
+  const n=Tone.ch.note,c=Tone.ch.chord,nm=n?n.notes[0]:null;
+  const ns=12*(ts.noteOct+1),cs=12*(ts.chordOct+1);
+  const cName=c?NN[c.notes[0]%12]+'-'+(c.q==='moll'?'moll':'dur'):'';
+  box.innerHTML=`<div class="tonegrid">
+    <section class="panel tones">
+      <div class="row"><h2 class="grow">Referansetone</h2><button type="button" class="btn stopb" data-stop="note" ${n?'':'disabled'}>■ Stopp</button></div>
+      <div class="row tctl"><span class="lbl" style="margin:0">Oktav</span><div class="oct"><button type="button" class="btn sm" data-oct="note" data-d="-1" aria-label="Oktav ned" ${ts.noteOct<=1?'disabled':''}>−</button><b>${noteName(ns)}–${noteName(ns+12)}</b><button type="button" class="btn sm" data-oct="note" data-d="1" aria-label="Oktav opp" ${ts.noteOct>=6?'disabled':''}>+</button></div></div>
+      ${kbd('note',ns,13,new Set(nm!=null?[nm]:[]),m=>m%12===0?noteName(m):NN[m%12])}
+      <p class="live tnow">${n?`Spiller <b>${noteName(nm)}</b> · ${Tone.freq(nm).toFixed(1).replace('.',',')} Hz`:'<span class="mute">Trykk på en tangent. Tonen ligger til du trykker Stopp.</span>'}</p>
+    </section>
+    <section class="panel tones">
+      <div class="row"><h2 class="grow">Akkorder</h2><button type="button" class="btn stopb" data-stop="chord" ${c?'':'disabled'}>■ Stopp</button></div>
+      <div class="row tctl"><div class="seg" style="margin:0"><button type="button" data-q="dur" aria-pressed="${ts.qual==='dur'}">Dur</button><button type="button" data-q="moll" aria-pressed="${ts.qual==='moll'}">Moll</button></div>
+        <span class="grow"></span><span class="lbl" style="margin:0">Oktav</span><div class="oct"><button type="button" class="btn sm" data-oct="chord" data-d="-1" aria-label="Oktav ned" ${ts.chordOct<=1?'disabled':''}>−</button><b>${ts.chordOct}</b><button type="button" class="btn sm" data-oct="chord" data-d="1" aria-label="Oktav opp" ${ts.chordOct>=5?'disabled':''}>+</button></div></div>
+      ${kbd('chord',cs,12,new Set(c?[c.notes[0]]:[]),m=>NN[m%12])}
+      <p class="live tnow">${c?`Spiller <b>${cName}</b> · ${c.notes.map(m=>noteName(m)).join(' · ')}`:'<span class="mute">Trykk på grunntonen. Treklangen ligger til du trykker Stopp.</span>'}</p>
+    </section>
+  </div>
+  <label class="clkrow tvol"><span>Volum</span><input type="range" id="toneVol" min="0" max="100" step="5" value="${Math.round(Tone.vol*100)}" aria-label="Volum på referansetoner"><output>${Math.round(Tone.vol*100)} %</output></label>`;
+  box.onclick=ev=>{
+    const k=ev.target.closest('[data-k]'),s=ev.target.closest('[data-stop]'),o=ev.target.closest('[data-oct]'),q=ev.target.closest('[data-q]');
+    if(k){const m=+k.dataset.m;
+      if(k.dataset.k==='note'){if(Tone.ch.note&&Tone.ch.note.notes[0]===m)Tone.stop('note');else Tone.play('note',[m])}
+      else{const cur=Tone.ch.chord;if(cur&&cur.notes[0]===m&&cur.q===ts.qual)Tone.stop('chord');else{Tone.play('chord',triad(m,ts.qual));Tone.ch.chord.q=ts.qual}}}
+    else if(s)Tone.stop(s.dataset.stop);
+    else if(o){const d=+o.dataset.d;
+      if(o.dataset.oct==='note'){ts.noteOct=Math.min(6,Math.max(1,ts.noteOct+d));ls.set('noteOct',ts.noteOct);const cur=Tone.ch.note;if(cur)Tone.play('note',[cur.notes[0]+12*d])}
+      else{ts.chordOct=Math.min(5,Math.max(1,ts.chordOct+d));ls.set('chordOct',ts.chordOct);const cur=Tone.ch.chord;if(cur){Tone.play('chord',triad(cur.notes[0]+12*d,cur.q));Tone.ch.chord.q=cur.q}}}
+    else if(q){ts.qual=q.dataset.q;ls.set('qual',ts.qual);const cur=Tone.ch.chord;if(cur&&cur.q!==ts.qual){Tone.play('chord',triad(cur.notes[0],ts.qual));Tone.ch.chord.q=ts.qual}}
+    else return;
+    renderTones();
+  };
+  const vr=box.querySelector('#toneVol');vr.oninput=()=>{vr.nextElementSibling.textContent=vr.value+' %';Tone.setVol(+vr.value/100)};
+}
+
+/* ---------- visning ---------- */
+function renderTabs(){$('#tabs').innerHTML=INST.map(i=>`<button role="tab" data-tab="${i.id}" aria-selected="${i.id===state.tab}">${i.name}</button>`).join('')}
+function render(){
+  const inst=INST.find(i=>i.id===state.tab);
+  document.documentElement.style.setProperty('--acc',inst.acc);
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===state.tab));
+  if(state.ex&&!exercises.some(e=>e.id===state.ex))state.ex=null;
+  chartRO.disconnect();
+  state.ex?renderDetail():renderList();
+}
+function dailyBest(t,K='bpm'){const m=new Map();for(const x of t){if(!x[K])continue;const d=sod(x.date);const c=m.get(d);if(!c||x[K]>c[K])m.set(d,x)}return[...m.values()].sort((a,b)=>a.date-b.date)}
+function spark(t,target,K='bpm'){
+  const d=dailyBest(t,K);if(d.length<2)return'<svg class="spark" aria-hidden="true"></svg>';
+  const v=d.map(x=>x[K]).concat(target?[target]:[]);let lo=Math.min(...v),hi=Math.max(...v);if(K==='rating'){lo=0;hi=5}if(hi===lo){hi+=1;lo-=1}
+  const pts=d.map((x,i)=>`${(i/(d.length-1)*100).toFixed(1)},${(32-(x[K]-lo)/(hi-lo)*28).toFixed(1)}`).join(' ');
+  const ty=target?(32-(target-lo)/(hi-lo)*28).toFixed(1):null;
+  return `<svg class="spark" viewBox="0 0 100 36" preserveAspectRatio="none" aria-hidden="true">${ty?`<line x1="0" x2="100" y1="${ty}" y2="${ty}" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/>`:''}<polyline points="${pts}" fill="none" stroke="var(--acc)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;
+}
+function renderList(){
+  const inst=INST.find(i=>i.id===state.tab),vox=VOX(state.tab),K=vox?'rating':'bpm';
+  const lastTs=e=>exTakes(e.id).at(-1)?.date||e.created;
+  const list=exercises.filter(e=>e.instrument===state.tab).sort((a,b)=>lastTs(b)-lastTs(a));
+  const ids=new Set(list.map(e=>e.id));const wk=sod(Date.now())-6*864e5;
+  const wt=takes.filter(t=>ids.has(t.exerciseId)&&t.date>=wk);
+  const days=new Set(wt.map(t=>sod(t.date))).size;
+  const tech=list.filter(e=>e.type==='teknisk');
+  const gains=tech.map(e=>{const d=exTakes(e.id).filter(x=>x.bpm);return d.length>1?Math.max(...d.map(x=>x.bpm))-d[0].bpm:0});
+  const wr=wt.filter(x=>x.rating),wavg=wr.length?(wr.reduce((s,x)=>s+x.rating,0)/wr.length).toFixed(1).replace('.',','):'–';
+  view.innerHTML=`
+  <section class="head"><div><h1>${inst.name}</h1><p class="mute" style="margin:4px 0 0">${vox?'Intonasjon · ':''}${list.length} øvelse${list.length===1?'':'r'}</p></div>
+    <button class="btn primary" id="newEx">+ Ny øvelse</button></section>
+  ${vox?'<div id="tones"></div>':''}
+  <section class="stats">
+    <div class="stat hi"><b>${days}/7</b><span>dager øvd siste uke</span></div>
+    <div class="stat"><b>${wt.length}</b><span>opptak/økter siste uke</span></div>
+    <div class="stat"><b>${fmtMin(wt.reduce((s,t)=>s+(t.duration||0),0))}</b><span>øvd/innspilt siste uke</span></div>
+    ${vox?`<div class="stat"><b>${wavg}</b><span>snittvurdering siste uke (av 5)</span></div>`:`<div class="stat"><b>${gains.length?'+'+gains.reduce((a,b)=>a+b,0):'–'}</b><span>BPM samlet økning, tekniske øvelser</span></div>`}
+  </section>
+  ${list.length?`<section class="grid">${list.map(e=>{const t=exTakes(e.id);const b=t.filter(x=>x[K]).map(x=>x[K]);const last=[...t].reverse().find(x=>x[K]);
+    return `<button class="card" data-ex="${e.id}"><span><span class="badge">${TYPES[e.type]||''}</span></span>
+      <strong class="cname">${esc(e.name)}</strong>
+      <span class="big">${last?last[K]:'–'}<small> ${vox?'av 5 sist':'BPM sist'}</small></span>
+      ${spark(t,vox?null:e.target,K)}
+      <span class="mute small">${b.length?(vox?'Snitt '+(b.reduce((s,v)=>s+v,0)/b.length).toFixed(1).replace('.',','):'Beste '+Math.max(...b)):(t.length?'Ingen vurderinger ennå':'Ingen opptak ennå')}${!vox&&e.target?' · mål '+e.target:''}${t.length?' · '+ago(t.at(-1).date):''}</span></button>`}).join('')}</section>`
+  :`<section class="empty"><h2>Ingen ${inst.name.toLowerCase()}øvelser ennå</h2><p class="mute" style="margin:0;max-width:46ch">${vox?'Lag en øvelse – for eksempel terser mot en grunntone eller en skala over en akkord – og spill inn første opptak. Gi opptaket stjerner for å følge progresjonen.':'Lag en øvelse – for eksempel en skala, et groove eller en vanskelig passasje – og spill inn første take med BPM.'}</p><button class="btn primary" id="newEx2">+ Lag første øvelse</button></section>`}`;
+  view.querySelectorAll('#newEx,#newEx2').forEach(b=>b.onclick=()=>openExDlg());
+  view.querySelectorAll('.card').forEach(c=>c.onclick=()=>{state.ex=c.dataset.ex;render();scrollTo(0,0)});
+  if(vox)renderTones();
+}
+function renderDetail(){
+  const e=exercises.find(x=>x.id===state.ex);const inst=INST.find(i=>i.id===e.instrument),vox=VOX(e.instrument);
+  const t=exTakes(e.id);const wb=t.filter(x=>x.bpm);
+  const first=wb[0]?.bpm,last=wb.at(-1)?.bpm,best=wb.length?Math.max(...wb.map(x=>x.bpm)):null;
+  const total=t.reduce((s,x)=>s+(x.duration||0),0);
+  const rt=t.filter(x=>x.rating),ravg=rt.length?(rt.reduce((s,x)=>s+x.rating,0)/rt.length).toFixed(1).replace('.',','):'–',rlast=rt.at(-1)?.rating,rbest=rt.length?Math.max(...rt.map(x=>x.rating)):null;
+  const defBpm=last||e.startBpm||(e.target?Math.round(e.target*.6):80);
+  const st={on:true,count:true,beats:4,src:'app',...ls.get('metro',{})};const ext=!vox&&st.src==='ext';
+  const pct=!vox&&e.target&&best&&first!=null?Math.max(0,Math.min(100,e.target===first?100:(best-first)/(e.target-first)*100)):null;
+  view.innerHTML=`
+  <button class="back" id="back">← ${inst.name}</button>
+  <section class="head"><div><span class="badge">${TYPES[e.type]||''}</span><h1>${esc(e.name)}</h1>${e.notes?`<p class="notes">${esc(e.notes)}</p>`:''}</div>
+    <button class="btn" id="editEx">Rediger</button></section>
+  ${vox?'<div id="tones"></div>':''}
+  <section class="rec" aria-label="Innspilling">
+    ${vox?'':`<div class="recgrid">
+      <div><span class="lbl">Tempo</span>
+        <div class="bpmrow"><button data-d="-5">−5</button><button data-d="-1">−1</button><input type="number" id="bpm" min="20" max="400" value="${defBpm}" aria-label="BPM"><button data-d="1">+1</button><button data-d="5">+5</button></div>
+        <div class="row" style="margin-top:8px"><button class="btn sm" id="tap">Tap tempo</button>${last?`<button class="btn sm" id="useLast">Siste (${last})</button>`:''}${best&&best!==last?`<button class="btn sm" id="useBest">Beste (${best})</button>`:''}</div>
+      </div>
+      <div><span class="lbl">Metronom <span class="dot" id="beatDot"></span></span>
+        <div class="seg" id="srcSeg"><button type="button" data-src="app" aria-pressed="${!ext}">Appens</button><button type="button" data-src="ext" aria-pressed="${ext}">Ekstern (iPhone)</button></div>
+        <div id="appMetro" ${ext?'hidden':''}>
+          <label class="chk"><input type="checkbox" id="mOn" ${st.on?'checked':''}> Klikk under opptak</label>
+          <label class="chk"><input type="checkbox" id="mCount" ${st.count?'checked':''}> Inntelling (1 takt)</label>
+          <label class="chk"><input type="checkbox" id="mAcc" ${st.accent!==false?'checked':''}> Aksent på 1-slaget</label>
+          <div class="row"><select id="mBeats" aria-label="Slag per takt">${[2,3,4,5,6,7].map(n=>`<option value="${n}" ${n===st.beats?'selected':''}>${n}/4</option>`).join('')}</select><button class="btn sm" id="mPlay">▶ Metronom</button></div>
+        </div>
+        <div id="extMetro" ${ext?'':'hidden'}>
+          <p class="small mute" style="margin:0 0 8px">Start metronomen på telefonen med høyttaleren på. Appen hører klikket og fyller inn BPM selv når du stopper opptaket.</p>
+          <button class="btn sm" id="listen">Finn tempo nå</button>
+        </div>
+      </div>
+    </div>`}
+    <div class="recmain">
+      <button id="recBtn" class="recbtn">● Ta opp</button>
+      <div><div id="recTime" class="time">0:00</div><div class="meter"><i id="lvl"></i></div><div id="liveBpm" class="live"></div></div>
+      <label class="chk" title="Uten denne beholdes bare de siste 60 sekundene av opptaket"><input type="checkbox" id="mInf" ${ls.get('infinite',false)?'checked':''}> <span>Uendelig opptak<br><span class="mute small">Ellers lagres de siste 60 s</span></span></label>
+    </div>
+    <p id="recMsg" class="mute small" style="margin:0">${vox?MSG_VOX:ext?MSG_EXT:MSG_APP}</p>
+    <div id="pending"></div>
+    <button class="link" id="logOnly">Logg økt uten lydopptak</button>
+  </section>
+  <section class="stats">
+    ${vox?`<div class="stat"><b>${rlast??'–'}</b><span>siste vurdering (av 5)</span></div>
+    <div class="stat hi"><b>${ravg}</b><span>snittvurdering</span></div>
+    <div class="stat"><b>${rbest??'–'}</b><span>beste vurdering</span></div>`
+    :`<div class="stat"><b>${first??'–'}</b><span>første BPM</span></div>
+    <div class="stat"><b>${last??'–'}</b><span>siste BPM</span></div>
+    <div class="stat hi"><b>${best??'–'}</b><span>beste BPM${best&&first!=null&&best>first?' (+'+(best-first)+')':''}</span></div>
+    <div class="stat"><b>${e.target||'–'}</b><span>mål-BPM</span></div>`}
+    <div class="stat"><b>${t.length}</b><span>opptak/økter · ${fmtMin(total)}</span></div>
+  </section>
+  ${pct!=null?`<section class="panel"><div class="row"><h2 class="grow">Mot målet</h2><b>${Math.round(pct)} %</b></div><div class="prog" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><span class="mute small">Fra ${first} til ${e.target} BPM – beste så langt ${best}.</span></section>`:''}
+  <section class="panel"><h2>${vox?'Vurdering over tid':'Progresjon'}</h2><svg id="chart" role="img" aria-label="${vox?'Vurdering':'BPM'} over tid"></svg><span class="mute small">${vox?'Linja følger beste vurdering per dag. Prikkene er hvert enkelt opptak.':'Linja følger beste BPM per dag. Prikkene er hvert enkelt opptak'+(e.target?', stiplet linje er målet':'')+'.'}</span></section>
+  <section class="panel"><h2>Opptak og økter</h2>${t.length?`<ul class="takes">${t.slice().reverse().map(takeRow).join('')}</ul>`:'<p class="mute" style="margin:0">Ingen opptak ennå.</p>'}</section>`;
+  bindDetail(e);
+  if(vox)renderTones();
+  if(rec.pending&&rec.pending.exId===e.id)showPending();
+  chartRO.observe($('#chart'));drawChart();
+}
+function takeRow(x){
+  const vox=VOX(exercises.find(e=>e.id===x.exerciseId)?.instrument);
+  return `<li class="take" data-id="${x.id}">
+    <span class="tbpm">${vox?(x.rating??'–')+'<small>av 5</small>':(x.bpm??'–')+'<small>BPM</small>'}</span>
+    <span><b>${fmtDate(x.date)}</b> <span class="mute">${fmtTime(x.date)} · ${x.hasAudio?fmtDur(x.duration):x.audioElsewhere?fmtDur(x.duration)+', lyd på annen enhet':(x.duration?fmtMin(x.duration)+', uten lyd':'uten lyd')}${x.bpmSource==='auto'?' · BPM funnet automatisk':''}${x.hasAudio&&x.clickLevel!=null&&x.clickLevel<1?' · metronom '+Math.round(x.clickLevel*100)+' %':''}</span> ${stars(x.rating)}${x.note?`<span class="tnote">${esc(x.note)}</span>`:''}</span>
+    <span class="tact">${x.hasAudio?'<button class="btn sm" data-a="play">▶ Spill</button>'+(vox?'':'<button class="btn sm" data-a="detect">Finn BPM</button>')+'<button class="btn sm" data-a="dl">'+(IOS?'Del':'Last ned')+'</button>':''}<button class="btn sm ghost" data-a="del">Slett</button></span>
+    <div class="tplayer"></div><div class="tdet"></div></li>`;
+}
+function bindDetail(e){
+  $('#back').onclick=()=>{if(rec.listening)stopListen(null);if(busy())return toast('Stopp opptaket først');metro.stop();state.ex=null;render()};
+  $('#editEx').onclick=()=>openExDlg(e);
+  const vox=VOX(e.instrument);
+  $('#mInf').onchange=()=>{ls.set('infinite',$('#mInf').checked);if(rec.active)recMsg($('#mInf').checked?'Uendelig opptak gjelder fra neste opptak':'Siste 60 sekunder gjelder fra neste opptak')};
+  if(!vox){
+  const bpmIn=$('#bpm');
+  const setB=v=>{bpmIn.value=Math.min(400,Math.max(20,Math.round(v)));if(metro.on){metro.bpm=getBpm()}};
+  view.querySelectorAll('.bpmrow button').forEach(b=>b.onclick=()=>setB(getBpm()+(+b.dataset.d)));
+  bpmIn.oninput=()=>{if(metro.on&&+bpmIn.value>=20)metro.bpm=getBpm()};
+  $('#useLast')?.addEventListener('click',()=>setB(+$('#useLast').textContent.match(/\d+/)[0]));
+  $('#useBest')?.addEventListener('click',()=>setB(+$('#useBest').textContent.match(/\d+/)[0]));
+  let taps=[];$('#tap').onclick=()=>{const n=performance.now();if(taps.length&&n-taps.at(-1)>2000)taps=[];taps.push(n);taps=taps.slice(-6);if(taps.length>1){const iv=(taps.at(-1)-taps[0])/(taps.length-1);setB(60000/iv)}};
+  const saveM=()=>ls.set('metro',{...ls.get('metro',{}),on:$('#mOn').checked,count:$('#mCount').checked,accent:$('#mAcc').checked,beats:+$('#mBeats').value});
+  $('#mAcc').onchange=()=>{saveM();metro.accent=$('#mAcc').checked};
+  $('#srcSeg').onclick=ev=>{const b=ev.target.closest('button[data-src]');if(!b||busy())return;if(rec.listening)stopListen(null);const x=b.dataset.src==='ext';ls.set('metro',{...ls.get('metro',{}),src:b.dataset.src});metro.stop();$('#appMetro').hidden=x;$('#extMetro').hidden=!x;view.querySelectorAll('#srcSeg button').forEach(y=>y.setAttribute('aria-pressed',y===b));recMsg(x?MSG_EXT:MSG_APP)};
+  $('#listen').onclick=()=>rec.listening?stopListen(''):startListen();
+  ['#mOn','#mCount'].forEach(s=>$(s).onchange=saveM);
+  $('#mBeats').onchange=()=>{saveM();if(metro.on)metro.beats=+$('#mBeats').value};
+  $('#mPlay').onclick=()=>{if(busy())return;metro.on?metro.stop():metro.start(getBpm(),+$('#mBeats').value)};
+  }
+  $('#recBtn').onclick=()=>{if(busy())stopRec();else{if(rec.listening)stopListen(null);if(rec.pending){rec.pending=null;rec.rating=0;const pb=$('#pending');if(pb)pb.innerHTML=''}metro.stop();startRec()}};
+  $('#logOnly').onclick=()=>{if(busy())return;if(rec.listening)stopListen(null);rec.pending={exId:e.id,blob:null,dur:0,bpm:vox?null:getBpm(),metro:false,vox};rec.rating=0;showPending()};
+  view.querySelector('.takes')?.addEventListener('click',async ev=>{
+    const b=ev.target.closest('button[data-a]');if(!b)return;const li=b.closest('.take');const x=takes.find(t=>t.id===li.dataset.id);if(!x)return;
+    if(b.dataset.a==='play'){const p=li.querySelector('.tplayer');if(p.firstChild){p.innerHTML='';b.textContent='▶ Spill';return}
+      const blob=await getAudio(x.id);if(!blob)return toast('Fant ikke lydfila');const a=document.createElement('audio');a.controls=true;a.src=URL.createObjectURL(blob);p.appendChild(a);b.textContent='Skjul';
+      const ct=takeClick(x);if(ct){const lv=x.clickLevel??1;const pr=clickCtl(p,{key:x.id,blob,bpm:ct.bpm,narrow:ct.narrow,level:lv,audio:a,onLevel:l=>{x.clickLevel=l;put('takes',x)}});if(lv<1)await pr}
+      a.play().catch(()=>{})}
+    if(b.dataset.a==='detect'){const box=li.querySelector('.tdet');b.disabled=true;b.textContent='Analyserer …';
+      try{const blob=await getAudio(x.id);const ab=await blob.arrayBuffer();const buf=await new Promise((res,rej)=>getAC().decodeAudioData(ab,res,rej));
+        const tr=Tempo.tracker(buf.sampleRate);tr.push(buf.getChannelData(0));const r=Tempo.detect(tr.env,tr.hopSec,0,x.bpm||0);
+        if(!r){box.innerHTML='<div class="det"><span>Fant ikke et jevnt tempo i opptaket.</span></div>'}
+        else{const v=Math.round(r.bpm);box.innerHTML=`<div class="det"><span>Tempo i opptaket: <b>${v}</b> BPM</span><span class="conf ${r.conf==='lav'?'lav':''}">${CONF[r.conf]}</span><span class="grow"></span>${v!==x.bpm?`<button class="btn sm primary" data-v="${v}">Lagre ${v} BPM</button><button class="btn sm" data-v="${Math.round(v/2)}">${Math.round(v/2)}</button><button class="btn sm" data-v="${v*2}">${v*2}</button>`:'<span>Stemmer med loggført BPM.</span>'}</div>`;
+          box.querySelectorAll('[data-v]').forEach(bb=>bb.onclick=async()=>{x.bpm=+bb.dataset.v;x.bpmDetected=Math.round(r.bpm*10)/10;x.bpmConf=r.conf;x.bpmSource='auto';await put('takes',x);render();toast('BPM oppdatert')})}
+      }catch(err){box.innerHTML='<div class="det"><span>Kunne ikke analysere lydfila.</span></div>'}
+      b.disabled=false;b.textContent='Finn BPM'}
+    if(b.dataset.a==='dl'){let blob=await getAudio(x.id);if(!blob)return toast('Fant ikke lydfila');const ct=takeClick(x);if(ct&&(x.clickLevel??1)<1){const w=await clickBlob(x.id,blob,ct.bpm,ct.narrow,x.clickLevel);if(w)blob=w}const d=new Date(x.date);saveFile(blob,`${safeName(e.name)}_${x.bpm?x.bpm+'bpm_':''}${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.${extOf(blob.type)}`)}
+    if(b.dataset.a==='del')confirmBtn(b,async()=>{await del('takes',x.id);if(x.hasAudio)await del('audio',x.id);takes=takes.filter(t=>t.id!==x.id);render();toast('Slettet')},'Slett?');
+  });
+}
+
+/* ---------- graf ---------- */
+const chartRO=new ResizeObserver(()=>drawChart());
+function drawChart(){
+  const svg=$('#chart');if(!svg||!state.ex)return;const e=exercises.find(x=>x.id===state.ex);if(!e)return;
+  const vox=VOX(e.instrument),K=vox?'rating':'bpm',tgt=vox?null:e.target;
+  const pts=exTakes(e.id).filter(x=>x[K]);
+  const W=svg.clientWidth||600,H=Math.max(200,Math.min(300,W*.45)),P={l:40,r:14,t:16,b:30};
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.setAttribute('height',H);
+  if(!pts.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">${vox?'Gi opptakene stjerner for å se progresjonen':'Spill inn første opptak for å se progresjonen'}</text>`;return}
+  let x0=pts[0].date,x1=pts.at(-1).date;if(x1-x0<864e5){const m=(x0+x1)/2;x0=m-864e5;x1=m+864e5}
+  const vals=pts.map(p=>p[K]).concat(tgt?[tgt]:[]);let y0=Math.min(...vals),y1=Math.max(...vals);const pad=Math.max(4,(y1-y0)*.12);
+  if(vox){y0=0;y1=5}else{y0=Math.max(0,Math.floor((y0-pad)/5)*5);y1=Math.ceil((y1+pad)/5)*5}
+  const X=v=>P.l+(v-x0)/(x1-x0)*(W-P.l-P.r),Y=v=>P.t+(1-(v-y0)/(y1-y0))*(H-P.t-P.b);
+  const span=y1-y0,step=vox?1:[5,10,20,25,50,100].find(s=>span/s<=6)||100;let g='';
+  for(let v=Math.ceil(y0/step)*step;v<=y1;v+=step)g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${P.l-8}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+  const nx=Math.max(2,Math.min(6,Math.floor((W-P.l-P.r)/90),Math.floor((x1-x0)/864e5)+1));let xl='';
+  for(let i=0;i<nx;i++){const v=x0+(x1-x0)*i/(nx-1);xl+=`<text x="${X(v)}" y="${H-8}" text-anchor="${i===0?'start':i===nx-1?'end':'middle'}">${fmtShort(v)}</text>`}
+  const d=dailyBest(pts,K);const line=d.map(p=>`${X(p.date).toFixed(1)},${Y(p[K]).toFixed(1)}`).join(' ');
+  const area=d.length>1?`<polygon points="${X(d[0].date)},${H-P.b} ${line} ${X(d.at(-1).date)},${H-P.b}" fill="var(--acc)" fill-opacity=".12"/>`:'';
+  const tg=tgt?`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(e.target)}" y2="${Y(e.target)}" stroke="var(--ink)" stroke-opacity=".5" stroke-dasharray="5 5"/><text x="${W-P.r}" y="${Y(e.target)-6}" text-anchor="end" style="fill:var(--ink)">mål ${e.target}</text>`:'';
+  const best=new Set(d.map(p=>p.id));
+  const dots=pts.map(p=>`<circle cx="${X(p.date)}" cy="${Y(p[K])}" r="${best.has(p.id)?5:3.5}" fill="${best.has(p.id)?'var(--acc)':'var(--mute)'}" fill-opacity="${best.has(p.id)?1:.6}"><title>${fmtDate(p.date)} ${fmtTime(p.date)} – ${vox?p.rating+'/5':p.bpm+' BPM'+(p.rating?' – '+p.rating+'/5':'')}</title></circle>`).join('');
+  svg.innerHTML=`<g class="grid">${g}</g>${xl}${area}${tg}${d.length>1?`<polyline points="${line}" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linejoin="round"/>`:''}${dots}`;
+}
+
+/* ---------- øvelse-dialog ---------- */
+let editing=null;
+function openExDlg(e){
+  editing=e||null;const f=$('#exForm');f.reset();
+  $('#exDlgTitle').textContent=e?'Rediger øvelse':'Ny øvelse – '+INST.find(i=>i.id===state.tab).name;
+  $('#exDelete').style.display=e?'':'none';$('#exDelete').textContent='Slett øvelse';delete $('#exDelete').dataset.armed;
+  if(e){f.name.value=e.name;f.type.value=e.type;f.startBpm.value=e.startBpm||'';f.target.value=e.target||'';f.notes.value=e.notes||''}
+  const vx=VOX(e?e.instrument:state.tab);f.querySelector('.two').style.display=vx?'none':'';
+  f.name.placeholder=vx?'f.eks. Terser mot grunntone, durskala over akkord':'f.eks. C-dur skala, 4 oktaver i 16-deler';
+  $('#exDlg').showModal();setTimeout(()=>f.name.focus(),30);
+}
+$('#exCancel').onclick=()=>$('#exDlg').close();
+$('#exForm').onsubmit=async ev=>{
+  ev.preventDefault();const f=ev.target;
+  const ex=editing?{...editing}:{id:uid(),instrument:state.tab,created:Date.now()};
+  ex.name=f.name.value.trim();ex.type=f.type.value;ex.startBpm=+f.startBpm.value||null;ex.target=+f.target.value||null;ex.notes=f.notes.value.trim();
+  if(!ex.name)return;
+  await put('exercises',ex);exercises=exercises.filter(x=>x.id!==ex.id).concat(ex);
+  $('#exDlg').close();state.ex=ex.id;render();toast(editing?'Øvelse oppdatert':'Øvelse laget');
+};
+$('#exDelete').onclick=ev=>confirmBtn(ev.currentTarget,async()=>{
+  const e=editing;if(!e)return;const ts=takes.filter(t=>t.exerciseId===e.id);
+  for(const t of ts){await del('takes',t.id);if(t.hasAudio)await del('audio',t.id)}
+  await del('exercises',e.id);exercises=exercises.filter(x=>x.id!==e.id);takes=takes.filter(t=>t.exerciseId!==e.id);
+  $('#exDlg').close();state.ex=null;render();toast('Øvelse slettet');
+},'Slett øvelse og alle opptak?');
+
+/* ---------- backup ---------- */
+const b2d=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
+function d2b(u){const[h,d]=u.split(',');const type=(h.match(/data:([^;]+)/)||[])[1]||'';const bin=atob(d);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type})}
+$('#backupBtn').onclick=async()=>{bkReady=null;$('#expBtn').textContent='Lag backup';$('#bkDlg').showModal();const u=$('#usage');u.textContent=`${exercises.length} øvelser, ${takes.length} opptak/økter.`;try{const s=await navigator.storage.estimate();u.textContent+=` Bruker ca. ${(s.usage/1048576).toFixed(1)} MB.`}catch(e){}};
+$('#bkClose').onclick=()=>$('#bkDlg').close();
+let bkReady=null;
+$('#expBtn').onclick=async()=>{
+  const b=$('#expBtn');
+  if(bkReady){await saveFile(bkReady,`ovingslogg-backup-${localDate()}.json`);return}
+  b.disabled=true;b.textContent='Lager backup …';const audio={};
+  for(const t of takes.filter(t=>t.hasAudio)){const x=await getAudio(t.id);if(x)audio[t.id]=await b2d(x)}
+  bkReady=new Blob([JSON.stringify({app:'ovingslogg',version:1,exported:Date.now(),exercises,takes,audio})],{type:'application/json'});
+  b.disabled=false;
+  if(IOS){b.textContent=`Lagre (${(bkReady.size/1048576).toFixed(1)} MB)`}else{dl(bkReady,`ovingslogg-backup-${localDate()}.json`);b.textContent='Lag backup';bkReady=null}
+};
+const ymd=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+$('#expHist').onclick=()=>{
+  saveFile(new Blob([JSON.stringify({app:'ovingslogg',version:2,kind:'historikk',exported:Date.now(),exercises,takes},null,1)],{type:'application/json'}),`ovingslogg-historikk-${localDate()}.json`);
+};
+$('#expCsv').onclick=()=>{
+  const q=v=>{v=v==null?'':String(v);if(/^[=+\-@]/.test(v))v="'"+v;return/[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const H=['Instrument','Øvelse','Type','Dato','Klokkeslett','BPM','Varighet (min)','Vurdering (1-5)','Notat','Start-BPM','Mål-BPM','BPM funnet automatisk','Lydopptak'];
+  const rows=takes.slice().sort((a,b)=>a.date-b.date).map(t=>{const e=exercises.find(x=>x.id===t.exerciseId)||{};
+    return[INST.find(i=>i.id===e.instrument)?.name||'',e.name||'',TYPES[e.type]||'',ymd(t.date),fmtTime(t.date),t.bpm??'',String(Math.round((t.duration||0)/6)/10).replace('.',','),t.rating||'',t.note||'',e.startBpm||'',e.target||'',t.bpmSource==='auto'?'ja':'nei',t.hasAudio?'ja':'nei']});
+  saveFile(new Blob(['\ufeff'+[H,...rows].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv'}),`ovingslogg-${localDate()}.csv`);
+};
+$('#impFile').onchange=async ev=>{
+  const file=ev.target.files[0];ev.target.value='';if(!file)return;
+  try{const data=JSON.parse(await file.text());if(data.app!=='ovingslogg')throw new Error('Fila er ikke fra Øvingslogg');
+    const audio=data.audio||{};const had=new Set(takes.map(t=>t.id));let nyE=0,nyT=0;
+    for(const x of data.exercises||[]){if(!exercises.some(e=>e.id===x.id))nyE++;await put('exercises',x)}
+    for(const[id,u]of Object.entries(audio))await putAudio(id,d2b(u));
+    for(const x of data.takes||[]){const t={...x};if(!had.has(t.id))nyT++;
+      if(t.hasAudio||t.audioElsewhere){const here=await getOne('audio',t.id);t.hasAudio=!!here;t.audioElsewhere=!here}
+      await put('takes',t)}
+    exercises=await getAll('exercises');takes=await getAll('takes');$('#bkDlg').close();state.ex=null;render();
+    toast(`Importert: ${nyE} nye øvelser og ${nyT} nye økter`);
+  }catch(e){toast('Import feilet: '+e.message)}
+};
+
+/* ---------- oppstart ---------- */
+$('#tabs').onclick=ev=>{const b=ev.target.closest('button[data-tab]');if(!b)return;if(rec.listening)stopListen(null);if(busy())return toast('Stopp opptaket først');metro.stop();if(b.dataset.tab!=='sang')Tone.stopAll();state.tab=b.dataset.tab;state.ex=null;ls.set('tab',state.tab);render()};
+document.addEventListener('keydown',ev=>{if(ev.code==='Space'&&state.ex&&!/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)&&!document.querySelector('dialog[open]')){ev.preventDefault();$('#recBtn')?.click()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(rec.listening)stopListen('');if(rec.active){stopRec();toast('Opptaket ble stoppet fordi appen gikk i bakgrunnen')}else if(rec.counting)stopRec();releaseMic()}});
+window.addEventListener('pagehide',()=>{rec.stream=null;releaseMic()});
+window.addEventListener('beforeunload',ev=>{if(busy()||rec.pending?.blob){ev.preventDefault();ev.returnValue=''}});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+renderTabs();
+(async()=>{
+  try{db=await openDB();[exercises,takes]=await Promise.all([getAll('exercises'),getAll('takes')]);navigator.storage?.persist?.().catch(()=>{})}
+  catch(e){view.innerHTML=`<p>Klarte ikke å åpne lokal lagring i denne nettleseren (${esc(e.message)}). Prøv å åpne fila i Chrome eller Safari.</p>`;return}
+  render();
+})();
+}
+</script>
+</body>
+</html>
