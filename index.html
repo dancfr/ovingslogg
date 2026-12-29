@@ -856,7 +856,7 @@ document.addEventListener('keydown',ev=>{if(ev.code==='Space'&&state.ex&&!/INPUT
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(rec.listening)stopListen('');if(rec.active){stopRec();toast('Opptaket ble stoppet fordi appen gikk i bakgrunnen')}else if(rec.counting)stopRec();releaseMic()}});
 window.addEventListener('pagehide',()=>{rec.stream=null;releaseMic()});
 window.addEventListener('beforeunload',ev=>{if(busy()||rec.pending?.blob){ev.preventDefault();ev.returnValue=''}});
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 renderTabs();
 (async()=>{
   try{db=await openDB();[exercises,takes]=await Promise.all([getAll('exercises'),getAll('takes')]);navigator.storage?.persist?.().catch(()=>{})}
